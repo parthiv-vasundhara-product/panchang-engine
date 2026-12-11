@@ -68,7 +68,7 @@ band cutoffs and all Hindi/Gujarati/English text are heuristics (`gochar-experim
 Jyotish practitioner; agreement with Drik on positions does not validate them.
 
 ## Suggested follow-ups (no code changed yet)
-1. Decide and document the Moon policy: keep the Panchang offset in Rashifal (current) or use the offset-free Moon (matches the positions page, differs from Panchang by 33 s).
+1. **Decided (product owner): keep the Panchang Moon offset in Rashifal** so Panchang and Rashifal share one Moon. The Moon therefore differs from Drik's positions page by ~16 arcsec (~29-33 s of Moon motion); this is accepted and documented, not a defect. Do not tune `moon_arcsec` from positions-page data.
 2. Replace the 69.1 s test with an estimated lag of ~60-66 s and a tolerance that matches the evidence, or drop it and keep the label-time tolerances.
 3. Sample hourly around 2-3 retrograde stations and 2-3 Moon ingresses, collect true-node values, and re-estimate the shift with explicit times only.
 4. Add a CI step that downloads DE440s (already added to the workflow) and these fixtures.

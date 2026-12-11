@@ -27,7 +27,8 @@ Rashifal shares the Panchang convention (`drik-v1`, version 1; see `docs/RASHIFA
 
 - Geocentric apparent ecliptic longitudes from JPL DE440s / Skyfield, no nutation.
 - Mean Lahiri ayanamsha plus 24.4 arcsec (Drik's printed value, 24.240193 deg on 11 Dec 2026); Sun/Moon fitted offsets
-  as in Panchang (Moon -20 arcsec).
+  as in Panchang (Moon -20 arcsec). Decision: the Panchang Moon offset is kept for Rashifal, so the Moon is ~16 arcsec
+  from Drik's positions page by design.
 - Rahu/Ketu use the mean lunar node; Ketu is exactly 180 degrees from Rahu.
 - Retrograde is from a centred 24-hour longitude difference.
 - Responses report `ayanamsha`, `ayanamshaDegrees`, `convention`, `conventionVersion`, `nodeMethod`, `referenceTime`,
