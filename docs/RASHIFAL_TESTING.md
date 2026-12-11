@@ -9,12 +9,13 @@ a separate astronomy convention.
 All endpoints below inherit the existing `X-Internal-Token` requirement.
 
 - `GET /v1/rashifal/daily?rashi=virgo&date=2026-12-11&lang=en&timezone=Asia/Kolkata`
+- `GET /v1/rashifal/weekly?rashi=virgo&date=2026-12-11&lang=en&timezone=Asia/Kolkata`
 - `GET /v1/rashifal/transits?date=2026-12-11&lang=en&timezone=Asia/Kolkata`
 
 Supported Moon signs: aries, taurus, gemini, cancer, leo, virgo, libra, scorpio,
 sagittarius, capricorn, aquarius, pisces. Languages: en, hi, gu.
 
-The daily reference instant is 12:00 local time on the requested date. Houses
+The daily reference instant is 12:00 local time on the requested date. Weekly output aggregates Monday through Sunday using the arithmetic mean of seven daily scores. Houses
 are whole-sign houses counted from the requested natal Moon sign. The API is
 not a birth-chart/personalized horoscope.
 
