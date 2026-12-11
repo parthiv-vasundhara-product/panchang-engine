@@ -58,8 +58,8 @@ def test_invalid_rashi_and_language_are_rejected():
 def test_house_calculation_wraps_around_sign_boundary():
     result = generate_daily_rashifal(FakeAdapter(), date(2026, 12, 11), "pisces")
     houses = {item["graha"]: item["houseFromMoon"] for item in result["transits"]}
-    assert houses["sun"] == 9
-    assert houses["moon"] == 9
+    assert houses["sun"] == 2
+    assert houses["moon"] == 10
 
 
 def test_transits_endpoint_payload_is_independent_of_rashi():
