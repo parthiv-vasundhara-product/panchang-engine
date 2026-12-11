@@ -224,6 +224,39 @@ def test_run_job_tracks_progress_and_reuses_records(client, db):
     assert client.post("/v1/runs", json=big, headers=H).json()["error"]["code"] == "RANGE_TOO_LARGE"
 
 
+
+def test_batch_initialization_service_error_marks_job_failed(client, monkeypatch):
+    from app.services.panchang_service import ServiceError
+
+    svc = client.app.state.service
+    job_id = svc.create_run("ahmedabad", "gujarati", date(2025, 3, 14), date(2025, 3, 15))
+    monkeypatch.setattr(svc, "resolve_profile",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            ServiceError("UNKNOWN_PROFILE", "profile unavailable", 404)))
+    svc.execute_run(job_id)
+    run = svc.repo.get_run(job_id)
+    assert run["status"] == "failed"
+    assert run["validationStatus"] == "failed"
+    assert run["failed"] == 2
+    assert run["errors"][0]["code"] == "UNKNOWN_PROFILE"
+    assert run["completedAt"] is not None
+
+
+def test_batch_unexpected_initialization_error_marks_job_failed(client, monkeypatch):
+    svc = client.app.state.service
+    job_id = svc.create_run("ahmedabad", "gujarati", date(2025, 3, 14), date(2025, 3, 15))
+    monkeypatch.setattr(svc, "resolve_location",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("private details")))
+    svc.execute_run(job_id)
+    run = svc.repo.get_run(job_id)
+    assert run["status"] == "failed"
+    assert run["validationStatus"] == "failed"
+    assert run["failed"] == 2
+    assert run["errors"][0]["code"] == "INITIALIZATION_FAILED"
+    assert "private details" not in run["errors"][0]["message"]
+    assert run["completedAt"] is not None
+
+
 def test_selftest(client):
     r = client.get("/v1/selftest", headers=H)
     assert r.status_code == 200 and r.json()["passed"] is True
