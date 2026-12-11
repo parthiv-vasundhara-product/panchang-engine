@@ -5,7 +5,7 @@ Self-hosted Panchang calculation service for India. The engine **calculates**; M
 - Astronomy: Skyfield (MIT) + JPL DE440s ephemeris (public domain). **No Swiss Ephemeris / AGPL code.**
 - Ayanamsha: Lahiri, implemented in `app/astronomy/ayanamsha.py`.
 - API: FastAPI (private, internal token). Storage: MongoDB (`pymongo`), one database: `panchang_engine`.
-- Status: **beta** (see [Status and limits](#status-and-limits)). Version 1.2.0.
+- Status: **beta** (see [Status and limits](#status-and-limits)). Version 1.2.1.
 
 ## Contents
 
@@ -243,7 +243,7 @@ between sources (record it). Findings so far:
 
 Newly generated records use `calculation.status: "quality_gate_passed"` to mean that the internal structural and astronomy invariants passed. This is **not** an independent reference-data validation or traditional Panchang-expert approval: those are explicitly recorded as `referenceValidation: "not_verified"` and `traditionalReview: "pending"`.
 
-The cache identity now includes the astronomy convention version (for example, `1.2.0+drik-v1@1`). After deploying this change, existing daily records will miss the new cache key and be recalculated as requested or during the next precompute run. Existing records are not deleted.
+The cache identity now includes the astronomy convention version (for example, `1.2.1+drik-v1@1`). After deploying this change, existing daily records will miss the new cache key and be recalculated as requested or during the next precompute run. Existing records are not deleted.
 
 ## Tests
 
