@@ -38,6 +38,71 @@ def test_window_falls_back_to_six_local_with_a_warning_when_there_is_no_sunrise(
     assert start == datetime(2026, 12, 11, 0, 30, tzinfo=UTC)          # 06:00 IST
 
 
+def test_fallback_window_uses_next_local_six_am_across_dst():
+    class NoSun(FakeAdapter):
+        def rise_set(self, *a, **k):
+            return []
+    start, end, basis, _ = sunrise_window(
+        NoSun(), date(2026, 3, 7), "America/New_York", LAT, LON
+    )
+    from zoneinfo import ZoneInfo
+    zone = ZoneInfo("America/New_York")
+    assert start.astimezone(zone).hour == 6 and start.astimezone(zone).day == 7
+    assert end.astimezone(zone).hour == 6 and end.astimezone(zone).day == 8
+    assert end - start == timedelta(hours=23)
+    assert basis == "fixed-local-time"
+
+
+def test_hourly_sampling_finds_retrograde_crossing_and_return_with_same_endpoint_sign():
+    import math
+
+    class BoundaryLoopAdapter(FakeAdapter):
+        def _lon(self, graha, instant):
+            if graha == "mercury":
+                origin = datetime(2026, 12, 11, 1, 0, tzinfo=UTC)
+                hours = (instant - origin).total_seconds() / 3600
+                return (89.8 + 0.4 * math.sin(math.pi * hours / 24)) % 360
+            return super()._lon(graha, instant)
+
+    a = BoundaryLoopAdapter()
+    start = datetime(2026, 12, 11, 1, 0, tzinfo=UTC)
+    end = start + timedelta(hours=24)
+    events = [e for e in find_ingresses(a, start, end) if e["graha"] == "mercury"]
+    assert len(events) == 2
+    assert [(e["fromSign"], e["toSign"]) for e in events] == [(2, 3), (3, 2)]
+    assert abs((events[0]["at"] - (start + timedelta(hours=4))).total_seconds()) < 1
+    assert abs((events[1]["at"] - (start + timedelta(hours=20))).total_seconds()) < 1
+
+
+def test_segment_motion_and_combustion_flags_are_evaluated_at_each_midpoint():
+    class ChangingMotionAdapter(FakeAdapter):
+        def sidereal_planetary_positions(self, instant):
+            result = super().sidereal_planetary_positions(instant)
+            result["positions"]["sun"]["longitude"] = 100.0
+            result["positions"]["mercury"]["longitude"] = 113.0
+            result["positions"]["mercury"]["retrograde"] = instant >= datetime(
+                2026, 12, 11, 14, 0, tzinfo=UTC
+            )
+            return result
+
+    ctx = build_day_context(ChangingMotionAdapter(dict(DEFAULT_LONGITUDES, moon=262.0),
+                                                  motion={"moon": 13.0}),
+                            DAY, "Asia/Kolkata", LAT, LON)
+    assert len(ctx["segments"]) == 2
+    assert ctx["segments"][0]["retrograde"]["mercury"] is False
+    assert ctx["segments"][1]["retrograde"]["mercury"] is True
+    assert ctx["segments"][0]["combust"]["mercury"] is True
+    assert ctx["segments"][1]["combust"]["mercury"] is False
+
+
+def test_cache_does_not_merge_distinct_coordinates():
+    a = FakeAdapter()
+    first = day_context(a, DAY, "Asia/Kolkata", 23.02251, 72.57141)
+    second = day_context(a, DAY, "Asia/Kolkata", 23.02254, 72.57144)
+    assert first is not second
+    assert len(a._rashifal_day_cache) == 2
+
+
 def test_moon_ingress_is_found_to_the_second_and_splits_the_day():
     a = moon_crossing_adapter()
     start, end, _, _ = sunrise_window(a, DAY, "Asia/Kolkata", LAT, LON)
