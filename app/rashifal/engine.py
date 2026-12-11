@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from ..domain.angas import NAKSHATRA_NAMES
+
 RASHIS = (
     "aries", "taurus", "gemini", "cancer", "leo", "virgo",
     "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
@@ -110,17 +112,30 @@ def _band(score: int) -> int:
     return 0 if score >= 60 else (1 if score >= 45 else 2)
 
 
+def nakshatra_pada(longitude: float) -> tuple[int, str, int]:
+    """(number 1-27, English name, pada 1-4) for a sidereal longitude in degrees."""
+    lon = longitude % 360.0
+    # multiply first: lon * 27 / 360 is exact at the boundaries where lon // (360 / 27) is not (10 deg // 3.333.. == 2).
+    index = int(lon * 27.0 / 360.0) % 27
+    pada = int(lon * 108.0 / 360.0) % 4 + 1
+    return index + 1, NAKSHATRA_NAMES[index], pada
+
+
 def _format_transits(raw: dict, natal_rashi_index: int | None = None, lang: str = "en") -> dict:
     output = []
     for graha, item in raw["positions"].items():
         sign_index = int(item["longitude"] // 30) % 12
         house = ((sign_index - natal_rashi_index) % 12) + 1 if natal_rashi_index is not None else None
+        nak_number, nak_name, pada = nakshatra_pada(item["longitude"])
         output.append({
             "graha": graha,
             "grahaLabel": PLANET_NAMES[lang][graha],
             "longitude": item["longitude"],
             "rashi": RASHIS[sign_index],
             "rashiLabel": SIGN_NAMES[lang][sign_index],
+            "nakshatraNumber": nak_number,
+            "nakshatra": nak_name,
+            "pada": pada,
             "houseFromMoon": house,
             "speedDegreesPerDay": item["speed"],
             "retrograde": item["retrograde"],
@@ -128,6 +143,9 @@ def _format_transits(raw: dict, natal_rashi_index: int | None = None, lang: str 
     return {
         "referenceTime": raw["referenceTime"],
         "ayanamsha": raw["ayanamsha"],
+        "ayanamshaDegrees": raw.get("ayanamshaDegrees"),
+        "convention": raw.get("convention"),
+        "conventionVersion": raw.get("conventionVersion"),
         "nodeMethod": raw["nodeMethod"],
         "positions": output,
     }
@@ -176,6 +194,9 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "timezone": timezone_name,
             "houseSystem": "whole-sign houses from natal Moon sign",
             "ayanamsha": transits["ayanamsha"],
+            "ayanamshaDegrees": transits["ayanamshaDegrees"],
+            "convention": transits["convention"],
+            "conventionVersion": transits["conventionVersion"],
             "nodeMethod": transits["nodeMethod"],
             "rulesetVersion": RULESET_VERSION,
             "scoreMeaning": "experimental relative index; not a probability",

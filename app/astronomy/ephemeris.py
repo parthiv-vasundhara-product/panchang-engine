@@ -118,6 +118,16 @@ class AstronomyAdapter:
             ayan = ayan + np.degrees(dpsi_rad)
         return ayan + self._conv["ayan_arcsec"] / 3600.0
 
+    def ayanamsha_label(self) -> str:
+        """Human-readable ayanamsha definition for the active convention."""
+        c = self._conv
+        parts = ["Lahiri mean"]
+        if self.ayanamsha.include_nutation and c["nutation"]:
+            parts.append("+ nutation")
+        if c["ayan_arcsec"]:
+            parts.append(f"{c['ayan_arcsec']:+.1f}\"")
+        return f"{' '.join(parts)} ({self.convention})"
+
     def sidereal_longitudes(self, base: datetime, offsets_s=0.0):
         """(sun, moon) sidereal longitudes in degrees [0, 360)."""
         t = self.make_time(base, offsets_s)
@@ -129,15 +139,14 @@ class AstronomyAdapter:
     def sidereal_planetary_positions(self, instant_utc: datetime) -> dict:
         """Nine geocentric sidereal graha longitudes and daily motion.
 
-        Rashifal uses an explicit Lahiri-true convention, independent of the
-        empirical drik-v1 offsets used by Panchang. The existing Panchang
-        sidereal_longitudes() method and its results are not changed.
-        Rahu/Ketu are mean lunar nodes; speed is degrees per day.
+        Uses the SAME convention as Panchang (self._conv, default drik-v1): the same ayanamsha_deg()
+        for every graha and the same Sun/Moon offsets as sidereal_longitudes(), so a Rashifal Moon
+        sign/Nakshatra can never disagree with the Panchang Moon at the same instant.
+        Positions are geocentric apparent, ecliptic of date. Rahu/Ketu are MEAN lunar nodes
+        (Meeus polynomial); speed is degrees per day (24 h central difference).
         """
         if instant_utc.tzinfo is None:
             raise ValueError("instant_utc must be timezone-aware")
-
-        from .ayanamsha import lahiri_mean_ayanamsha_deg
 
         instant = instant_utc.astimezone(timezone.utc)
         body_candidates = {
@@ -164,21 +173,22 @@ class AstronomyAdapter:
 
         def calculate(at: datetime) -> dict:
             t = self.make_time(at)
-            dpsi_rad, _ = iau2000b_radians(t)
-            ayan = lahiri_mean_ayanamsha_deg(t.tt) + np.degrees(dpsi_rad)
+            ayan = float(self.ayanamsha_deg(t))
+            graha_offset_deg = {"sun": self._conv["sun_arcsec"] / 3600.0,
+                                "moon": self._conv["moon_arcsec"] / 3600.0}
             result = {}
             for graha, body in bodies.items():
                 apparent = self._earth.at(t).observe(body).apparent()
                 _, longitude, _ = apparent.ecliptic_latlon(epoch="date")
-                result[graha] = (float(longitude.degrees) - float(ayan)) % 360.0
+                result[graha] = (float(longitude.degrees) - ayan - graha_offset_deg.get(graha, 0.0)) % 360.0
 
             # Meeus mean longitude of the ascending lunar node (tropical),
-            # converted to sidereal with the same Lahiri-true ayanamsha.
+            # converted to sidereal with the same ayanamsha as the other grahas.
             jd = float(np.asarray(t.tt))
             centuries = (jd - 2451545.0) / 36525.0
             omega = (125.04452 - 1934.136261 * centuries
                      + 0.0020708 * centuries**2 + centuries**3 / 450000.0) % 360.0
-            rahu = (omega - float(ayan)) % 360.0
+            rahu = (omega - ayan) % 360.0
             result["rahu"] = rahu
             result["ketu"] = (rahu + 180.0) % 360.0
             return result
@@ -195,9 +205,14 @@ class AstronomyAdapter:
                 "speed": round(speed, 8),
                 "retrograde": speed < 0.0,
             }
+        ident = self.identity()
+        t_ref = self.make_time(instant)
         return {
             "positions": positions,
-            "ayanamsha": "Lahiri true (IAU 2000B nutation)",
+            "ayanamsha": self.ayanamsha_label(),
+            "ayanamshaDegrees": round(float(self.ayanamsha_deg(t_ref)), 8),
+            "convention": ident["convention"],
+            "conventionVersion": ident["conventionVersion"],
             "nodeMethod": "mean",
             "referenceTime": instant.isoformat(),
         }

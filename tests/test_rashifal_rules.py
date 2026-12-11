@@ -73,3 +73,13 @@ def test_descriptions_are_category_specific_and_health_is_non_diagnostic():
     descriptions = [item["description"] for item in result["categories"].values()]
     assert len(set(descriptions)) == 4
     assert "not medical advice" in result["categories"]["health"]["description"]
+
+
+def test_transits_expose_nakshatra_pada_and_convention_metadata():
+    result = generate_transits(FakeAdapter(), date(2026, 12, 11))
+    for item in result["positions"]:
+        assert 1 <= item["nakshatraNumber"] <= 27
+        assert item["nakshatra"]
+        assert item["pada"] in (1, 2, 3, 4)
+    sun = next(item for item in result["positions"] if item["graha"] == "sun")
+    assert (sun["nakshatra"], sun["pada"]) == ("Ashwini", 4)      # fixture longitude 10 degrees
