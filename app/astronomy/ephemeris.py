@@ -185,7 +185,7 @@ class AstronomyAdapter:
 
         before = calculate(instant - timedelta(hours=12))
         current = calculate(instant)
-        after = calculate(instant + __import__("datetime").timedelta(hours=12))
+        after = calculate(instant + timedelta(hours=12))
         positions = {}
         for graha, longitude in current.items():
             delta = (after[graha] - before[graha] + 180.0) % 360.0 - 180.0
