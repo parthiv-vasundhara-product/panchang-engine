@@ -1,4 +1,6 @@
+import sys
 from datetime import date
+from pathlib import Path
 
 import mongomock
 from fastapi.testclient import TestClient
@@ -6,25 +8,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-
-class FakeAdapter:
-    convention = "drik-v1"
-
-    def sidereal_planetary_positions(self, instant):
-        names = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu")
-        positions = {}
-        for index, name in enumerate(names):
-            positions[name] = {
-                "longitude": float(index * 40),
-                "speed": -0.1 if name in ("rahu", "ketu") else 0.4,
-                "retrograde": name in ("rahu", "ketu"),
-            }
-        return {
-            "referenceTime": instant.isoformat(),
-            "ayanamsha": "Lahiri true (test fixture)",
-            "nodeMethod": "mean",
-            "positions": positions,
-        }
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rashifal_fakes import FakeAdapter  # noqa: E402
 
 
 def make_client():

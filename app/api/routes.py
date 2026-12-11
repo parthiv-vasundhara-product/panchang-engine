@@ -90,19 +90,27 @@ def cities(search: str | None = Query(default=None, max_length=60, description="
             for d in docs]
 
 
+def _require_pair(lat, lon):
+    if (lat is None) != (lon is None):
+        raise ValueError("lat and lon must be given together")
+
+
 @internal.get("/rashifal/daily", tags=["Rashifal"], summary="Experimental daily Moon-sign Rashifal")
 def daily_rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
         svc: PanchangService = Depends(get_service)):
-    """Generate a deterministic experimental Gochar reading for a Moon sign."""
+    """Deterministic experimental Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
     try:
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
         svc.check_date(day)
-        return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone)
+        return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
     except (ValueError, KeyError) as exc:
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
@@ -113,15 +121,18 @@ def weekly_rashifal(
         date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
         svc: PanchangService = Depends(get_service)):
     """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
     try:
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
         week_start = day - timedelta(days=day.weekday())
         for offset in range(7):
             svc.check_date(week_start + timedelta(days=offset))
-        return generate_weekly_rashifal(svc.adapter, day, rashi, lang, timezone)
+        return generate_weekly_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
     except (ValueError, KeyError) as exc:
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
@@ -131,13 +142,16 @@ def rashifal_transits(
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
         svc: PanchangService = Depends(get_service)):
-    """Return geocentric Lahiri sidereal positions at 12:00 local time."""
+    """Return geocentric sidereal positions (Panchang convention) at local sunrise of the reference location."""
     try:
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
         svc.check_date(day)
-        return generate_transits(svc.adapter, day, timezone, lang)
+        return generate_transits(svc.adapter, day, timezone, lang, lat, lon)
     except (ValueError, KeyError) as exc:
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 

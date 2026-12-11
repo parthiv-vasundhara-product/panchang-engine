@@ -136,81 +136,88 @@ class AstronomyAdapter:
         moon = (self._tropical_true_lon_deg(self._moon, t) - ayan - self._conv["moon_arcsec"] / 3600.0) % 360.0
         return sun, moon
 
-    def sidereal_planetary_positions(self, instant_utc: datetime) -> dict:
-        """Nine geocentric sidereal graha longitudes and daily motion.
+    def _graha_bodies(self) -> dict:
+        """Ephemeris targets for the seven visible grahas (cached)."""
+        if getattr(self, "_graha_body_cache", None) is None:
+            body_candidates = {
+                "sun": ("sun",),
+                "moon": ("moon",),
+                "mars": ("mars", "mars barycenter"),
+                "mercury": ("mercury",),
+                "jupiter": ("jupiter barycenter", "jupiter"),
+                "venus": ("venus",),
+                "saturn": ("saturn barycenter", "saturn"),
+            }
+            bodies = {}
+            for graha, candidates in body_candidates.items():
+                for candidate in candidates:
+                    try:
+                        bodies[graha] = self.eph[candidate]
+                        break
+                    except KeyError:
+                        continue
+                if graha not in bodies:
+                    raise RuntimeError(
+                        f"DE440s does not contain a supported ephemeris target for {graha}"
+                    )
+            self._graha_body_cache = bodies
+        return self._graha_body_cache
 
-        Uses the SAME convention as Panchang (self._conv, default drik-v1): the same ayanamsha_deg()
-        for every graha and the same Sun/Moon offsets as sidereal_longitudes(), so a Rashifal Moon
-        sign/Nakshatra can never disagree with the Panchang Moon at the same instant.
-        Positions are geocentric apparent, ecliptic of date. Rahu/Ketu are MEAN lunar nodes
-        (Meeus polynomial); speed is degrees per day (24 h central difference).
-        """
-        if instant_utc.tzinfo is None:
-            raise ValueError("instant_utc must be timezone-aware")
-
-        instant = instant_utc.astimezone(timezone.utc)
-        body_candidates = {
-            "sun": ("sun",),
-            "moon": ("moon",),
-            "mars": ("mars", "mars barycenter"),
-            "mercury": ("mercury",),
-            "jupiter": ("jupiter barycenter", "jupiter"),
-            "venus": ("venus",),
-            "saturn": ("saturn barycenter", "saturn"),
-        }
-        bodies = {}
-        for graha, candidates in body_candidates.items():
-            for candidate in candidates:
-                try:
-                    bodies[graha] = self.eph[candidate]
-                    break
-                except KeyError:
-                    continue
-            if graha not in bodies:
-                raise RuntimeError(
-                    f"DE440s does not contain a supported ephemeris target for {graha}"
-                )
-
-        def calculate(at: datetime) -> dict:
-            t = self.make_time(at)
-            ayan = float(self.ayanamsha_deg(t))
-            graha_offset_deg = {"sun": self._conv["sun_arcsec"] / 3600.0,
-                                "moon": self._conv["moon_arcsec"] / 3600.0}
-            result = {}
-            for graha, body in bodies.items():
-                apparent = self._earth.at(t).observe(body).apparent()
-                _, longitude, _ = apparent.ecliptic_latlon(epoch="date")
-                result[graha] = (float(longitude.degrees) - ayan - graha_offset_deg.get(graha, 0.0)) % 360.0
-
-            # Meeus mean longitude of the ascending lunar node (tropical),
-            # converted to sidereal with the same ayanamsha as the other grahas.
-            jd = float(np.asarray(t.tt))
-            centuries = (jd - 2451545.0) / 36525.0
+    def _graha_longitude_at(self, graha: str, t, ayan: float) -> float:
+        """Sidereal longitude of one graha for a Skyfield time t and a precomputed ayanamsha (degrees)."""
+        if graha in ("rahu", "ketu"):
+            # Meeus mean longitude of the ascending lunar node (tropical), made sidereal with the same ayanamsha.
+            centuries = (float(np.asarray(t.tt)) - 2451545.0) / 36525.0
             omega = (125.04452 - 1934.136261 * centuries
                      + 0.0020708 * centuries**2 + centuries**3 / 450000.0) % 360.0
             rahu = (omega - ayan) % 360.0
-            result["rahu"] = rahu
-            result["ketu"] = (rahu + 180.0) % 360.0
-            return result
+            return rahu if graha == "rahu" else (rahu + 180.0) % 360.0
+        offset = {"sun": self._conv["sun_arcsec"], "moon": self._conv["moon_arcsec"]}.get(graha, 0.0) / 3600.0
+        apparent = self._earth.at(t).observe(self._graha_bodies()[graha]).apparent()
+        _, longitude, _ = apparent.ecliptic_latlon(epoch="date")
+        return (float(longitude.degrees) - ayan - offset) % 360.0
 
-        before = calculate(instant - timedelta(hours=12))
-        current = calculate(instant)
-        after = calculate(instant + timedelta(hours=12))
+    def sidereal_graha_longitude(self, graha: str, instant_utc: datetime) -> float:
+        """Sidereal longitude (degrees) of ONE graha: cheap enough for root-finding (sign ingress times)."""
+        if instant_utc.tzinfo is None:
+            raise ValueError("instant_utc must be timezone-aware")
+        t = self.make_time(instant_utc)
+        return self._graha_longitude_at(graha, t, float(self.ayanamsha_deg(t)))
+
+    def sidereal_graha_longitudes(self, instant_utc: datetime) -> dict:
+        """Nine sidereal longitudes (degrees) at one instant: {graha: longitude}.
+
+        Same convention as Panchang (self._conv): one ayanamsha_deg() for every graha and the same Sun/Moon
+        offsets as sidereal_longitudes().  Geocentric apparent, ecliptic of date.  Rahu/Ketu are MEAN nodes.
+        """
+        if instant_utc.tzinfo is None:
+            raise ValueError("instant_utc must be timezone-aware")
+        t = self.make_time(instant_utc)
+        ayan = float(self.ayanamsha_deg(t))
+        return {g: self._graha_longitude_at(g, t, ayan)
+                for g in ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu")}
+
+    def sidereal_planetary_positions(self, instant_utc: datetime) -> dict:
+        """Nine geocentric sidereal graha longitudes and daily motion (degrees per day, 24 h central difference)."""
+        if instant_utc.tzinfo is None:
+            raise ValueError("instant_utc must be timezone-aware")
+        instant = instant_utc.astimezone(timezone.utc)
+        before = self.sidereal_graha_longitudes(instant - timedelta(hours=12))
+        current = self.sidereal_graha_longitudes(instant)
+        after = self.sidereal_graha_longitudes(instant + timedelta(hours=12))
         positions = {}
         for graha, longitude in current.items():
-            delta = (after[graha] - before[graha] + 180.0) % 360.0 - 180.0
-            speed = delta  # 24-hour span, therefore degrees/day
+            speed = (after[graha] - before[graha] + 180.0) % 360.0 - 180.0
             positions[graha] = {
                 "longitude": round(longitude, 8),
                 "speed": round(speed, 8),
                 "retrograde": speed < 0.0,
             }
         ident = self.identity()
-        t_ref = self.make_time(instant)
         return {
             "positions": positions,
             "ayanamsha": self.ayanamsha_label(),
-            "ayanamshaDegrees": round(float(self.ayanamsha_deg(t_ref)), 8),
+            "ayanamshaDegrees": round(float(self.ayanamsha_deg(self.make_time(instant))), 8),
             "convention": ident["convention"],
             "conventionVersion": ident["conventionVersion"],
             "nodeMethod": "mean",

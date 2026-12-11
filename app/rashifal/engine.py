@@ -6,10 +6,12 @@ Scores are relative heuristic indices, not probabilities or guarantees.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from ..domain.angas import NAKSHATRA_NAMES
+from . import scoring as S
+from .window import DEFAULT_LATITUDE, DEFAULT_LONGITUDE, day_context
 
 RASHIS = (
     "aries", "taurus", "gemini", "cancer", "leo", "virgo",
@@ -26,36 +28,9 @@ PLANET_NAMES = {
     "hi": {"sun":"सूर्य","moon":"चंद्र","mars":"मंगल","mercury":"बुध","jupiter":"गुरु","venus":"शुक्र","saturn":"शनि","rahu":"राहु","ketu":"केतु"},
     "gu": {"sun":"સૂર્ય","moon":"ચંદ્ર","mars":"મંગળ","mercury":"બુધ","jupiter":"ગુરુ","venus":"શુક્ર","saturn":"શનિ","rahu":"રાહુ","ketu":"કેતુ"},
 }
-RULESET_VERSION = "gochar-experimental-1.0.0"
+RULESET_VERSION = S.rules()["version"]
+NODES_LABEL = {"en": "Rahu-Ketu", "hi": "राहु-केतु", "gu": "રાહુ-કેતુ"}
 
-# For each category and graha: (favourable houses, challenging houses, weight).
-# These are explicit prototype heuristics and must be reviewed before production.
-RULES = {
-    "love": {
-        "venus": ((1,2,5,7,9,11),(6,8,12),5), "jupiter": ((2,5,7,9,11),(6,8,12),3),
-        "moon": ((1,3,5,7,9,11),(6,8,12),2), "mars": ((3,6,10,11),(1,4,7,8,12),2),
-        "saturn": ((3,6,10,11),(1,4,7,8,12),1),
-        "rahu": ((3,6,10,11),(5,7,8,12),1), "ketu": ((3,6,10,11),(5,7,8,12),1),
-    },
-    "career": {
-        "sun": ((3,6,10,11),(4,7,8,12),3), "saturn": ((3,6,10,11),(1,4,8,12),4),
-        "mercury": ((2,3,6,10,11),(5,8,12),3), "jupiter": ((2,5,9,10,11),(6,8,12),3),
-        "mars": ((3,6,10,11),(1,4,8,12),2),
-        "rahu": ((3,6,10,11),(5,7,8,12),1), "ketu": ((3,6,10,11),(5,7,8,12),1),
-    },
-    "health": {
-        "sun": ((1,3,6,10,11),(4,7,8,12),2), "moon": ((1,4,5,9,11),(6,8,12),2),
-        "mars": ((3,6,10,11),(1,4,8,12),2), "saturn": ((3,6,10,11),(1,4,8,12),3),
-        "jupiter": ((1,5,9,11),(6,8,12),1),
-        "rahu": ((3,6,10,11),(1,5,8,12),1), "ketu": ((3,6,10,11),(1,5,8,12),1),
-    },
-    "money": {
-        "jupiter": ((2,5,9,11),(6,8,12),4), "venus": ((2,5,9,11),(6,8,12),3),
-        "mercury": ((2,3,6,10,11),(5,8,12),3), "saturn": ((2,3,6,10,11),(5,8,12),2),
-        "sun": ((2,6,10,11),(5,8,12),1),
-        "rahu": ((3,6,10,11),(2,5,8,12),1), "ketu": ((3,6,10,11),(2,5,8,12),1),
-    },
-}
 CATEGORY_COPY = {
     "en": {
         "love": ("Relationships and cooperation may feel easier. Make room for honest conversation and shared plans.", "Keep expectations balanced; patience and clear communication can help avoid small misunderstandings.", "Avoid rushing emotional decisions. Give important conversations time and space."),
@@ -97,21 +72,6 @@ def rashi_index(value: str) -> int:
     return RASHIS.index(key)
 
 
-def _score(category: str, houses: dict) -> int:
-    total = 50
-    for graha, (good, bad, weight) in RULES[category].items():
-        house = houses.get(graha)
-        if house in good:
-            total += weight
-        elif house in bad:
-            total -= weight
-    return max(30, min(90, total))
-
-
-def _band(score: int) -> int:
-    return 0 if score >= 60 else (1 if score >= 45 else 2)
-
-
 def nakshatra_pada(longitude: float) -> tuple[int, str, int]:
     """(number 1-27, English name, pada 1-4) for a sidereal longitude in degrees."""
     lon = longitude % 360.0
@@ -151,46 +111,95 @@ def _format_transits(raw: dict, natal_rashi_index: int | None = None, lang: str 
     }
 
 
-def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
-                             timezone_name: str = "Asia/Kolkata") -> dict:
+def _rashi_and_lang(rashi: str, lang: str) -> int:
     if lang not in LANGUAGES:
         raise ValueError("lang must be en, hi or gu")
-    index = rashi_index(rashi)
-    zone = ZoneInfo(timezone_name)
-    reference = datetime.combine(day, time(12, 0), tzinfo=zone)
-    raw = adapter.sidereal_planetary_positions(reference)
-    transit_houses = {
-        graha: ((int(item["longitude"] // 30) - index) % 12) + 1
-        for graha, item in raw["positions"].items()
-    }
-    categories = {}
-    scores = {}
-    score_notes = {}
-    for category in ("love", "career", "health", "money"):
-        score = _score(category, transit_houses)
-        band = _band(score)
+    return rashi_index(rashi)
+
+
+def _graha_label(graha: str, lang: str) -> str:
+    return NODES_LABEL[lang] if graha == "nodes" else PLANET_NAMES[lang][graha]
+
+
+def _segment_scores(ctx: dict, natal: int) -> list:
+    """Per constant-sign segment: houses, per-category scores (unrounded drivers kept for the dominant one)."""
+    out = []
+    for seg in ctx["segments"]:
+        houses = {g: S.house_from(sign, natal) for g, sign in seg["signs"].items()}
+        cats = {c: S.category_score(c, houses, seg["signs"], ctx["retrograde"], ctx["combust"]) for c in S.CATEGORIES}
+        out.append({"seg": seg, "houses": houses, "categories": cats})
+    return out
+
+
+def _daily_core(adapter, day: date, index: int, lang: str, timezone_name: str, lat: float, lon: float) -> dict:
+    ctx = day_context(adapter, day, timezone_name, lat, lon)
+    segs = _segment_scores(ctx, index)
+    dominant = max(segs, key=lambda x: x["seg"]["fraction"])
+    scores, categories, score_notes = {}, {}, {}
+    for category in S.CATEGORIES:
+        score = S.round_half_up(sum(x["seg"]["fraction"] * x["categories"][category]["score"] for x in segs))
+        band = S.band(score)
         scores[category] = score
         score_notes[category] = NOTES[lang][band]
+        d = dominant["categories"][category]
         categories[category] = {
             "score": score,
             "scoreNote": NOTES[lang][band],
             "description": CATEGORY_COPY[lang][category][band],
+            "drivers": [{**t, "grahaLabel": _graha_label(t["graha"], lang),
+                         "contribution": round(t["contribution"], 3)} for t in d["drivers"]],
+            "aspectTerm": d["aspectTerm"],
         }
-    overall = round(sum(scores.values()) / len(scores))
-    transits = _format_transits(raw, index, lang)
+    overall = S.round_half_up(sum(scores.values()) / len(scores))
+    return {"ctx": ctx, "segs": segs, "scores": scores, "scoreNotes": score_notes, "categories": categories,
+            "overall": overall}
+
+
+def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
+                             timezone_name: str = "Asia/Kolkata",
+                             lat: float | None = None, lon: float | None = None) -> dict:
+    index = _rashi_and_lang(rashi, lang)
+    lat = DEFAULT_LATITUDE if lat is None else lat
+    lon = DEFAULT_LONGITUDE if lon is None else lon
+    core = _daily_core(adapter, day, index, lang, timezone_name, lat, lon)
+    ctx = core["ctx"]
+    transits = _format_transits(ctx["raw"], index, lang)
+    start_houses = core["segs"][0]["houses"]
     return {
         "sign": RASHIS[index],
         "signLabel": SIGN_NAMES[lang][index],
         "period": "daily",
         "date": day.isoformat(),
         "language": lang,
-        "reading": GENERAL_COPY[lang][_band(overall)],
-        "scores": scores,
-        "scoreNotes": score_notes,
-        "categories": categories,
+        "reading": GENERAL_COPY[lang][S.band(core["overall"])],
+        "overall": core["overall"],
+        "scores": core["scores"],
+        "scoreNotes": core["scoreNotes"],
+        "categories": core["categories"],
         "transits": transits["positions"],
+        "window": {
+            "basis": ctx["windowBasis"],
+            "startsAt": ctx["windowStart"].isoformat(),
+            "endsAt": ctx["windowEnd"].isoformat(),
+            "timezone": timezone_name, "latitude": lat, "longitude": lon,
+        },
+        "segments": [{
+            "startsAt": x["seg"]["startsAt"].isoformat(), "endsAt": x["seg"]["endsAt"].isoformat(),
+            "fraction": round(x["seg"]["fraction"], 5), "moonHouse": x["houses"]["moon"],
+            "houses": x["houses"],
+            "scores": {c: x["categories"][c]["score"] for c in S.CATEGORIES},
+        } for x in core["segs"]],
+        "ingresses": [{
+            "graha": e["graha"], "grahaLabel": _graha_label(e["graha"], lang),
+            "fromRashi": RASHIS[e["fromSign"]], "toRashi": RASHIS[e["toSign"]],
+            "fromHouse": S.house_from(e["fromSign"], index), "toHouse": S.house_from(e["toSign"], index),
+            "at": e["at"].isoformat(),
+        } for e in ctx["ingresses"]],
+        "flags": S.saturn_flags(start_houses),
+        "warnings": list(ctx["warnings"]),
         "calculation": {
             "referenceTime": transits["referenceTime"],
+            "referenceBasis": ctx["windowBasis"],
             "timezone": timezone_name,
             "houseSystem": "whole-sign houses from natal Moon sign",
             "ayanamsha": transits["ayanamsha"],
@@ -198,45 +207,46 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "convention": transits["convention"],
             "conventionVersion": transits["conventionVersion"],
             "nodeMethod": transits["nodeMethod"],
+            "aggregation": "time-weighted mean of constant-sign segments between sunrise and next sunrise",
+            "combustionModel": S.rules()["combustion"]["model"],
             "rulesetVersion": RULESET_VERSION,
+            "rulesetStatus": "unreviewed experimental heuristic",
             "scoreMeaning": "experimental relative index; not a probability",
         },
     }
 
 
-def generate_transits(adapter, day: date, timezone_name: str = "Asia/Kolkata", lang: str = "en") -> dict:
+def generate_transits(adapter, day: date, timezone_name: str = "Asia/Kolkata", lang: str = "en",
+                      lat: float | None = None, lon: float | None = None) -> dict:
     if lang not in LANGUAGES:
         raise ValueError("lang must be en, hi or gu")
-    reference = datetime.combine(day, time(12, 0), tzinfo=ZoneInfo(timezone_name))
-    raw = adapter.sidereal_planetary_positions(reference)
-    return _format_transits(raw, None, lang)
-
+    ctx = day_context(adapter, day, timezone_name,
+                      DEFAULT_LATITUDE if lat is None else lat, DEFAULT_LONGITUDE if lon is None else lon)
+    out = _format_transits(ctx["raw"], None, lang)
+    out["referenceBasis"] = ctx["windowBasis"]
+    out["warnings"] = list(ctx["warnings"])
+    return out
 
 
 def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
-                              timezone_name: str = "Asia/Kolkata") -> dict:
-    """Aggregate seven daily Moon-sign readings, Monday through Sunday."""
-    if lang not in LANGUAGES:
-        raise ValueError("lang must be en, hi or gu")
-    index = rashi_index(rashi)
+                              timezone_name: str = "Asia/Kolkata",
+                              lat: float | None = None, lon: float | None = None) -> dict:
+    """Mean of seven daily (sunrise-to-sunrise, time-weighted) readings, Monday through Sunday."""
+    index = _rashi_and_lang(rashi, lang)
+    lat = DEFAULT_LATITUDE if lat is None else lat
+    lon = DEFAULT_LONGITUDE if lon is None else lon
     week_start = day - timedelta(days=day.weekday())
-    daily = [
-        generate_daily_rashifal(adapter, week_start + timedelta(days=offset), rashi, lang, timezone_name)
-        for offset in range(7)
-    ]
-    scores = {}
-    categories = {}
-    score_notes = {}
-    for category in ("love", "career", "health", "money"):
-        score = round(sum(item["scores"][category] for item in daily) / 7)
-        band = _band(score)
+    daily = [_daily_core(adapter, week_start + timedelta(days=o), index, lang, timezone_name, lat, lon)
+             for o in range(7)]
+    scores, categories, score_notes = {}, {}, {}
+    for category in S.CATEGORIES:
+        score = S.round_half_up(sum(d["scores"][category] for d in daily) / 7)
+        band = S.band(score)
         scores[category] = score
         score_notes[category] = NOTES[lang][band]
-        categories[category] = {
-            "score": score,
-            "scoreNote": NOTES[lang][band],
-            "description": CATEGORY_COPY[lang][category][band],
-        }
+        categories[category] = {"score": score, "scoreNote": NOTES[lang][band],
+                                "description": CATEGORY_COPY[lang][category][band]}
+    overall = S.round_half_up(sum(scores.values()) / len(scores))
     return {
         "sign": RASHIS[index],
         "signLabel": SIGN_NAMES[lang][index],
@@ -244,18 +254,26 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
         "weekStart": week_start.isoformat(),
         "weekEnd": (week_start + timedelta(days=6)).isoformat(),
         "language": lang,
+        "reading": GENERAL_COPY[lang][S.band(overall)],
+        "overall": overall,
         "scores": scores,
         "scoreNotes": score_notes,
         "categories": categories,
         "daily": [
-            {"date": item["date"], "scores": item["scores"], "scoreNotes": item["scoreNotes"]}
-            for item in daily
+            {"date": (week_start + timedelta(days=o)).isoformat(), "overall": d["overall"],
+             "scores": d["scores"], "scoreNotes": d["scoreNotes"],
+             "moonSigns": sorted({x["seg"]["signs"]["moon"] for x in d["segs"]})}
+            for o, d in enumerate(daily)
         ],
+        "warnings": sorted({w for d in daily for w in d["ctx"]["warnings"]}),
         "calculation": {
             "timezone": timezone_name,
-            "aggregation": "arithmetic mean of seven daily scores, Monday through Sunday",
+            "referenceBasis": "sunrise",
+            "aggregation": "arithmetic mean of seven daily scores (each time-weighted between sunrise and next "
+                           "sunrise), Monday through Sunday; half rounds up",
             "houseSystem": "whole-sign houses from natal Moon sign",
             "rulesetVersion": RULESET_VERSION,
+            "rulesetStatus": "unreviewed experimental heuristic",
             "scoreMeaning": "experimental relative index; not a probability",
         },
     }

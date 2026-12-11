@@ -1,32 +1,16 @@
 from datetime import date
-from types import SimpleNamespace
+import sys
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rashifal_fakes import FakeAdapter  # noqa: E402
 
 from app.rashifal.engine import (
     LANGUAGES, RASHIS, RULESET_VERSION, generate_daily_rashifal,
     generate_transits, rashi_index,
 )
-
-
-class FakeAdapter:
-    def sidereal_planetary_positions(self, instant):
-        # One graha in each sign; Rahu/Ketu are opposite. Test fixture only.
-        signs = {
-            "sun": 10, "moon": 250, "mars": 70, "mercury": 100,
-            "jupiter": 130, "venus": 160, "saturn": 190,
-            "rahu": 220, "ketu": 40,
-        }
-        return {
-            "referenceTime": instant.isoformat(),
-            "ayanamsha": "Lahiri true (test fixture)",
-            "nodeMethod": "mean",
-            "positions": {
-                name: {"longitude": value, "speed": -0.1 if name in ("rahu", "ketu") else 0.5,
-                       "retrograde": name in ("rahu", "ketu")}
-                for name, value in signs.items()
-            },
-        }
 
 
 @pytest.mark.parametrize("rashi,index", [(name, i) for i, name in enumerate(RASHIS)])
@@ -43,7 +27,7 @@ def test_daily_payload_has_all_nine_grahas_and_three_languages():
         result = generate_daily_rashifal(adapter, date(2026, 12, 11), "virgo", lang)
         assert len(result["transits"]) == 9
         assert set(result["scores"]) == {"love", "career", "health", "money"}
-        assert all(30 <= score <= 90 for score in result["scores"].values())
+        assert all(0 <= score <= 100 for score in result["scores"].values())
         assert result["language"] == lang
         assert result["calculation"]["rulesetVersion"] == RULESET_VERSION
 

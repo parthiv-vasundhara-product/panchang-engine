@@ -1,4 +1,4 @@
-name: Rashifal prototype tests
+name: Rashifal tests
 
 on:
   pull_request:
@@ -8,11 +8,14 @@ on:
       - "app/astronomy/ephemeris.py"
       - "app/main.py"
       - "tests/test_rashifal_*.py"
+      - "tests/rashifal_fakes.py"
+      - "validation/reference/drik_positions_multi.txt"
       - "requirements*.txt"
       - ".github/workflows/rashifal-tests.yml"
   push:
     branches:
       - "feature/rashifal-engine-v1"
+      - "rashifal/**"
 
 jobs:
   rashifal-tests:
@@ -25,5 +28,16 @@ jobs:
           cache: "pip"
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Run Rashifal unit and API tests
-        run: python -m pytest -q tests/test_rashifal_rules.py tests/test_rashifal_api.py
+      - name: Cache JPL DE440s ephemeris
+        id: ephemeris-cache
+        uses: actions/cache@v4
+        with:
+          path: data/de440s.bsp
+          key: de440s-v1
+      - name: Download JPL DE440s (public domain, ~32 MB)
+        if: steps.ephemeris-cache.outputs.cache-hit != 'true'
+        run: python scripts/fetch_ephemeris.py
+      - name: Fail if the ephemeris is missing (the astronomy tests must not skip silently)
+        run: test -s data/de440s.bsp
+      - name: Run all Rashifal tests (unit, API, astronomy, Drik fixtures)
+        run: python -m pytest -q -p no:warnings tests/test_rashifal_*.py
