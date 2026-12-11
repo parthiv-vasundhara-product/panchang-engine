@@ -22,7 +22,7 @@ def test_daily_rashifal_route_returns_categories_and_transits():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/daily",
-        params={"rashi": "virgo", "date": "2026-12-11", "lang": "gu"},
+        params={"rashi": "virgo", "date": "2026-12-11", "lang": "gu", "lat": 23.0225, "lon": 72.5714},
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -36,9 +36,15 @@ def test_daily_rashifal_route_returns_categories_and_transits():
 def test_transits_route_requires_internal_token():
     client, headers = make_client()
     assert client.get("/v1/rashifal/transits", params={"date": "2026-12-11"}).status_code == 401
-    response = client.get("/v1/rashifal/transits", params={"date": "2026-12-11"}, headers=headers)
+    response = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": 23.0225, "lon": 72.5714}, headers=headers)
     assert response.status_code == 200, response.text
     assert len(response.json()["positions"]) == 9
+
+
+def test_daily_rashifal_requires_explicit_coordinates():
+    client, headers = make_client()
+    response = client.get("/v1/rashifal/daily", params={"rashi": "virgo", "date": "2026-12-11"}, headers=headers)
+    assert response.status_code == 422
 
 
 def test_daily_rashifal_rejects_unknown_sign():
@@ -55,7 +61,7 @@ def test_weekly_rashifal_route_returns_monday_to_sunday_aggregation():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/weekly",
-        params={"rashi": "virgo", "date": "2026-12-11", "lang": "hi"},
+        params={"rashi": "virgo", "date": "2026-12-11", "lang": "hi", "lat": 23.0225, "lon": 72.5714},
         headers=headers,
     )
     assert response.status_code == 200, response.text
