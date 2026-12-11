@@ -99,7 +99,7 @@ def contribution(graha: str, house: int, sign: int, retro: bool, combust: bool) 
 
 
 def aspect_hits(houses: dict) -> list:
-    """Whole-sign drishti: [{'from': graha, 'toHouse': n, 'nature': -1|0|1}] for every aspect of every graha."""
+    """Experimental Graha Drishti offsets mapped onto whole-sign houses (not Rashi Drishti)."""
     a = rules()["aspects"]
     hits = []
     for graha in GRAHAS:
