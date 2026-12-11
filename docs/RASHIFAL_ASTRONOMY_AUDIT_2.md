@@ -14,7 +14,7 @@ No engine code was changed for this audit. Data and script were added: `validati
   Special samples: 12 sign-ingress straddles at +/-4 min (Sun, Jupiter, Saturn, Rahu/Ketu, Moon, Venus), 18 samples at +/-36 h
   around 9 retrograde stations (Saturn x2, Jupiter, Mars, Mercury x3, Venus x2), plus an 8-sample Moon-ingress ladder (5-10 s steps).
 * Drik shows degrees/minutes/whole seconds (truncated), so each value carries 0 to -1 arcsec quantisation (mean ~0.5 arcsec).
-* Engine = branch code with convention `drik-v1` (the uncommitted sunrise/scoring work does not touch the astronomy).
+* Engine = branch code with convention `drik-v1`. The current Rashifal branch includes sunrise-to-next-sunrise segmentation; that window/scoring work does not alter the underlying sidereal longitude convention.
 
 ## Verdicts
 | # | Item | Verdict | Numbers |
@@ -29,7 +29,7 @@ No engine code was changed for this audit. Data and script were added: `validati
 | 5a | Retrograde flag, 6 planets | **PASS** | 0 mismatches in 438 planet-observations incl. 18 at +/-36 h around 9 stations |
 | 5b | Behaviour within +/-12 h of a station | **NEEDS INVESTIGATION** | not sampled. The engine flag is the sign of a centred 24 h difference, so it flips at the same time as the true station; Drik's own rule near stations (and its Speed column) was not checked |
 | 5c | Combustion marker (Drik shows a flame) vs engine's classical orbs | **NEEDS INVESTIGATION** | 170/174 agree on 29 dates; 4 differences are limit cases (Moon 17.4 deg, Saturn 13.9/10.4 deg, Mercury 13.3 deg). Drik uses visibility limits, the engine fixed orbs |
-| 6 | Moon Rashi changes and daily reference-time | **PASS (astronomy) / see 3c** | Moon sign crosses between 09:50:50 and 09:51:00 (Drik) vs 09:51:33 (engine). The **pushed** branch commit still reads one noon snapshot; the uncommitted working tree uses sunrise-to-sunrise segments, so this is resolved only once that work is merged |
+| 6 | Moon Rashi changes and daily reference-time | **PARTIAL** | The current branch implements sunrise-to-next-sunrise windows and splits the day at detected Moon sign ingresses. The 33-second difference against Drik's positions-page sign-change instant remains an acknowledged convention discrepancy; verify the sunrise-window result against exact-time fixtures before release |
 | 7 | The ~69 s time shift hypothesis | **NEEDS INVESTIGATION - partly supported, not confirmed as DeltaT** | see below |
 | 8 | DST/time zone handling of the comparison | **PASS (with a note)** | 5 zones and DST dates agree to the same shift (59.5-63.4 s). London 25 Oct 2026 01:30 occurs twice (BST->GMT); Drik used the second (GMT) occurrence, and the engine seen with that fold fits (without it the Sun is 151" = exactly 1 h off). Any future API taking a local time must define fold behaviour |
 
