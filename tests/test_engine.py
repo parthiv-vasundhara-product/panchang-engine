@@ -172,11 +172,11 @@ def test_gate_rejects_non_sequential_anga_number(adapter):
 @needs_eph
 def test_gate_rejects_implausibly_short_anga(adapter):
     from datetime import timedelta
-    from app.domain.quality import check_daily
+    from app.domain.quality import check_invariants
     r = _day(adapter)
     iv = r["nakshatra"]["intervals"]
     iv[0]["endsAtUtc"] = (datetime.fromisoformat(iv[0]["startsAtUtc"]) + timedelta(minutes=1)).isoformat()
-    assert "NAKSHATRA_DURATION_IMPLAUSIBLE" in check_daily(r, adapter)
+    assert "NAKSHATRA_DURATION_IMPLAUSIBLE" in check_invariants(r, adapter)
 
 
 @needs_eph
