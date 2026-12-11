@@ -248,7 +248,7 @@ The cache identity now includes the astronomy convention version (for example, `
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q                       # about 3 minutes (full suite, 73 tests)
+.\.venv\Scripts\python -m pytest -q                       # full suite (includes DE440s-dependent tests)
 .\.venv\Scripts\python scripts\e2e_real_mongo.py          # real MongoDB: indexes, duplicates, concurrency, ObjectIds
 ```
 
