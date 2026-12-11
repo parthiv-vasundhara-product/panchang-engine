@@ -245,6 +245,7 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
                               lat: float | None = None, lon: float | None = None) -> dict:
     """Mean of seven daily (sunrise-to-sunrise, time-weighted) readings, Monday through Sunday."""
     index = _rashi_and_lang(rashi, lang)
+    using_default_location = lat is None and lon is None
     lat = DEFAULT_LATITUDE if lat is None else lat
     lon = DEFAULT_LONGITUDE if lon is None else lon
     week_start = day - timedelta(days=day.weekday())
@@ -277,7 +278,13 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
              "moonSigns": sorted({x["seg"]["signs"]["moon"] for x in d["segs"]})}
             for o, d in enumerate(daily)
         ],
-        "warnings": sorted({w for d in daily for w in d["ctx"]["warnings"]}),
+        "warnings": sorted({w for d in daily for w in d["ctx"]["warnings"]}) + ([
+            "No coordinates supplied; using the fixed Ahmedabad reference location for the sunrise boundary."
+        ] if using_default_location else []),
+        "window": {
+            "referenceLocation": "Ahmedabad, India (fixed default)" if using_default_location else "caller-supplied coordinates",
+            "latitude": lat, "longitude": lon, "timezone": timezone_name,
+        },
         "calculation": {
             "timezone": timezone_name,
             "referenceBasis": "sunrise",
