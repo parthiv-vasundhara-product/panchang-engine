@@ -390,7 +390,7 @@ def test_calculation_records_convention_and_rule_sets(client):
 def test_other_convention_has_separate_cache_key(adapter):
     from app.config import cache_version
     assert cache_version("drik-v1", "1") == "1.2.1+drik-v1@1"
-    assert cache_version("astronomical", "1") == "1.2.0+astronomical@1"
+    assert cache_version("astronomical", "1") == "1.2.1+astronomical@1"
     with pytest.raises(ValueError):
         cache_version("drik-v1", "")
 
