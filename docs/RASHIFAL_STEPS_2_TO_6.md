@@ -1,6 +1,6 @@
 # Rashifal steps 2–6: sunrise window, rebuilt scoring, versioned rules, Drik tests, API validation
 
-Branch `rashifal/step1-astronomy-consistency` (uncommitted at time of writing). Ruleset `gochar-experimental-2.0.0`.
+Branch `rashifal/step1-astronomy-consistency` . Ruleset `gochar-experimental-2.0.0`.
 **The rules are an unreviewed experimental heuristic. Matching Drik's positions says nothing about whether a score is
 "correct"; a qualified Jyotish reviewer must approve `app/rashifal/rules/gochar_v2.json` before any claim of accuracy.**
 
