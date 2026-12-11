@@ -123,8 +123,8 @@ def weekly_rashifal(
         date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
         svc: PanchangService = Depends(get_service)):
     """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
     try:
