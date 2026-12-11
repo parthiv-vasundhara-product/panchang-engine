@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hmac
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from ..config import ENGINE_NAME, ENGINE_VERSION, EPHEMERIS_NAME
 from ..services.panchang_service import PanchangService, ServiceError
-from ..rashifal.engine import generate_daily_rashifal, generate_transits
+from ..rashifal.engine import generate_daily_rashifal, generate_transits, generate_weekly_rashifal
 from .schemas import RunRequest
 
 
@@ -103,6 +103,25 @@ def daily_rashifal(
         day = date_ or datetime.now(zone).date()
         svc.check_date(day)
         return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
+
+
+@internal.get("/rashifal/weekly", tags=["Rashifal"], summary="Experimental weekly Moon-sign Rashifal")
+def weekly_rashifal(
+        rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
+        date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        svc: PanchangService = Depends(get_service)):
+    """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        week_start = day - timedelta(days=day.weekday())
+        for offset in range(7):
+            svc.check_date(week_start + timedelta(days=offset))
+        return generate_weekly_rashifal(svc.adapter, day, rashi, lang, timezone)
     except (ValueError, KeyError) as exc:
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
