@@ -67,8 +67,8 @@ Everything above concerns longitudes, signs, padas and motion. Score formulas, f
 band cutoffs and all Hindi/Gujarati/English text are heuristics (`gochar-experimental-2.0.0`) and remain unreviewed by a qualified
 Jyotish practitioner; agreement with Drik on positions does not validate them.
 
-## Suggested follow-ups (no code changed yet)
+## Follow-up implementation status (2026-12-11)
 1. **Decided (product owner): keep the Panchang Moon offset in Rashifal** so Panchang and Rashifal share one Moon. The Moon therefore differs from Drik's positions page by ~16 arcsec (~29-33 s of Moon motion); this is accepted and documented, not a defect. Do not tune `moon_arcsec` from positions-page data.
-2. Replace the 69.1 s test with an estimated lag of ~60-66 s and a tolerance that matches the evidence, or drop it and keep the label-time tolerances.
+2. **Implemented on the Rashifal branch:** removed the 69.1 s / Delta-T-shifted pass assertions from both Drik comparison test modules. The committed regression checks now compare the engine at the exact timestamp shown by the Drik fixture and retain the documented label-time tolerances. The empirical ~60-66 s page lag remains an audit observation only; it is not applied to engine calculations and is not used to make tests pass.
 3. Sample hourly around 2-3 retrograde stations and 2-3 Moon ingresses, collect true-node values, and re-estimate the shift with explicit times only.
-4. Add a CI step that downloads DE440s (already added to the workflow) and these fixtures.
+4. **Already configured in CI:** the Rashifal workflow downloads/caches DE440s, fails if the file is absent, and runs the Rashifal tests. A fresh workflow run is still required to verify this branch after the test changes.
