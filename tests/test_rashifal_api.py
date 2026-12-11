@@ -41,10 +41,16 @@ def test_transits_route_requires_internal_token():
     assert len(response.json()["positions"]) == 9
 
 
-def test_daily_rashifal_requires_explicit_coordinates():
+def test_all_rashifal_routes_require_explicit_coordinates():
     client, headers = make_client()
-    response = client.get("/v1/rashifal/daily", params={"rashi": "virgo", "date": "2026-12-11"}, headers=headers)
-    assert response.status_code == 422
+    requests = [
+        ("/v1/rashifal/daily", {"rashi": "virgo", "date": "2026-12-11"}),
+        ("/v1/rashifal/weekly", {"rashi": "virgo", "date": "2026-12-11"}),
+        ("/v1/rashifal/transits", {"date": "2026-12-11"}),
+    ]
+    for path, params in requests:
+        response = client.get(path, params=params, headers=headers)
+        assert response.status_code == 422, (path, response.text)
 
 
 def test_daily_rashifal_rejects_unknown_sign():
