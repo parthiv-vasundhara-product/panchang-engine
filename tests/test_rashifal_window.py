@@ -165,6 +165,8 @@ def test_transits_report_the_sunrise_reference_and_the_convention():
     assert out["referenceBasis"] == "sunrise"
     assert out["referenceTime"].startswith("2026-12-11T01:00:00")
     assert out["convention"] == "drik-v1"
+    assert out["referenceLocation"] == "Ahmedabad, India (fixed default)"
+    assert any("fixed Ahmedabad reference location" in w for w in out["warnings"])
 
 
 def test_weekly_is_monday_to_sunday_mean_of_the_daily_scores_with_half_up_rounding():
@@ -200,4 +202,5 @@ def test_daily_payload_carries_window_flags_and_ruleset_status():
     assert out["window"]["basis"] == "sunrise" and out["window"]["latitude"] == LAT
     assert out["calculation"]["rulesetStatus"].startswith("unreviewed")
     assert out["calculation"]["aggregation"].startswith("time-weighted")
+    assert any("fixed Ahmedabad reference location" in w for w in out["warnings"])
     assert isinstance(out["flags"], list)
