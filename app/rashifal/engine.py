@@ -126,7 +126,9 @@ def _segment_scores(ctx: dict, natal: int) -> list:
     out = []
     for seg in ctx["segments"]:
         houses = {g: S.house_from(sign, natal) for g, sign in seg["signs"].items()}
-        cats = {c: S.category_score(c, houses, seg["signs"], ctx["retrograde"], ctx["combust"]) for c in S.CATEGORIES}
+        retrograde = seg.get("retrograde", ctx["retrograde"])
+        combust = seg.get("combust", ctx["combust"])
+        cats = {c: S.category_score(c, houses, seg["signs"], retrograde, combust) for c in S.CATEGORIES}
         out.append({"seg": seg, "houses": houses, "categories": cats})
     return out
 
@@ -159,6 +161,7 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
                              timezone_name: str = "Asia/Kolkata",
                              lat: float | None = None, lon: float | None = None) -> dict:
     index = _rashi_and_lang(rashi, lang)
+    using_default_location = lat is None and lon is None
     lat = DEFAULT_LATITUDE if lat is None else lat
     lon = DEFAULT_LONGITUDE if lon is None else lon
     core = _daily_core(adapter, day, index, lang, timezone_name, lat, lon)
@@ -182,11 +185,14 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "startsAt": ctx["windowStart"].isoformat(),
             "endsAt": ctx["windowEnd"].isoformat(),
             "timezone": timezone_name, "latitude": lat, "longitude": lon,
+            "referenceLocation": "Ahmedabad, India (fixed default)" if using_default_location else "caller-supplied coordinates",
         },
         "segments": [{
             "startsAt": x["seg"]["startsAt"].isoformat(), "endsAt": x["seg"]["endsAt"].isoformat(),
             "fraction": round(x["seg"]["fraction"], 5), "moonHouse": x["houses"]["moon"],
             "houses": x["houses"],
+            "retrograde": x["seg"].get("retrograde", ctx["retrograde"]),
+            "combust": x["seg"].get("combust", ctx["combust"]),
             "scores": {c: x["categories"][c]["score"] for c in S.CATEGORIES},
         } for x in core["segs"]],
         "ingresses": [{
@@ -196,7 +202,9 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "at": e["at"].isoformat(),
         } for e in ctx["ingresses"]],
         "flags": S.saturn_flags(start_houses),
-        "warnings": list(ctx["warnings"]),
+        "warnings": list(ctx["warnings"]) + ([
+            "No coordinates supplied; using the fixed Ahmedabad reference location for the sunrise boundary."
+        ] if using_default_location else []),
         "calculation": {
             "referenceTime": transits["referenceTime"],
             "referenceBasis": ctx["windowBasis"],
@@ -220,11 +228,15 @@ def generate_transits(adapter, day: date, timezone_name: str = "Asia/Kolkata", l
                       lat: float | None = None, lon: float | None = None) -> dict:
     if lang not in LANGUAGES:
         raise ValueError("lang must be en, hi or gu")
+    using_default_location = lat is None and lon is None
     ctx = day_context(adapter, day, timezone_name,
                       DEFAULT_LATITUDE if lat is None else lat, DEFAULT_LONGITUDE if lon is None else lon)
     out = _format_transits(ctx["raw"], None, lang)
     out["referenceBasis"] = ctx["windowBasis"]
-    out["warnings"] = list(ctx["warnings"])
+    out["referenceLocation"] = "Ahmedabad, India (fixed default)" if using_default_location else "caller-supplied coordinates"
+    out["warnings"] = list(ctx["warnings"]) + ([
+        "No coordinates supplied; using the fixed Ahmedabad reference location for the sunrise boundary."
+    ] if using_default_location else [])
     return out
 
 
