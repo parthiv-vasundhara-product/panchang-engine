@@ -6,7 +6,7 @@ Scores are relative heuristic indices, not probabilities or guarantees.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 RASHIS = (
@@ -101,8 +101,7 @@ def _band(score: int) -> int:
     return 0 if score >= 60 else (1 if score >= 45 else 2)
 
 
-def build_transits(adapter, reference: datetime, natal_rashi_index: int | None = None, lang: str = "en") -> dict:
-    raw = adapter.sidereal_planetary_positions(reference)
+def _format_transits(raw: dict, natal_rashi_index: int | None = None, lang: str = "en") -> dict:
     output = []
     for graha, item in raw["positions"].items():
         sign_index = int(item["longitude"] // 30) % 12
@@ -151,7 +150,7 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "description": CATEGORY_COPY[lang][category][band],
         }
     overall = round(sum(scores.values()) / len(scores))
-    transits = build_transits(adapter, reference, index, lang)
+    transits = _format_transits(raw, index, lang)
     return {
         "sign": RASHIS[index],
         "signLabel": SIGN_NAMES[lang][index],
@@ -179,4 +178,54 @@ def generate_transits(adapter, day: date, timezone_name: str = "Asia/Kolkata", l
     if lang not in LANGUAGES:
         raise ValueError("lang must be en, hi or gu")
     reference = datetime.combine(day, time(12, 0), tzinfo=ZoneInfo(timezone_name))
-    return build_transits(adapter, reference, None, lang)
+    raw = adapter.sidereal_planetary_positions(reference)
+    return _format_transits(raw, None, lang)
+
+
+
+def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
+                              timezone_name: str = "Asia/Kolkata") -> dict:
+    """Aggregate seven daily Moon-sign readings, Monday through Sunday."""
+    if lang not in LANGUAGES:
+        raise ValueError("lang must be en, hi or gu")
+    index = rashi_index(rashi)
+    week_start = day - timedelta(days=day.weekday())
+    daily = [
+        generate_daily_rashifal(adapter, week_start + timedelta(days=offset), rashi, lang, timezone_name)
+        for offset in range(7)
+    ]
+    scores = {}
+    categories = {}
+    score_notes = {}
+    for category in ("love", "career", "health", "money"):
+        score = round(sum(item["scores"][category] for item in daily) / 7)
+        band = _band(score)
+        scores[category] = score
+        score_notes[category] = NOTES[lang][band]
+        categories[category] = {
+            "score": score,
+            "scoreNote": NOTES[lang][band],
+            "description": CATEGORY_COPY[lang][category][band],
+        }
+    return {
+        "sign": RASHIS[index],
+        "signLabel": SIGN_NAMES[lang][index],
+        "period": "weekly",
+        "weekStart": week_start.isoformat(),
+        "weekEnd": (week_start + timedelta(days=6)).isoformat(),
+        "language": lang,
+        "scores": scores,
+        "scoreNotes": score_notes,
+        "categories": categories,
+        "daily": [
+            {"date": item["date"], "scores": item["scores"], "scoreNotes": item["scoreNotes"]}
+            for item in daily
+        ],
+        "calculation": {
+            "timezone": timezone_name,
+            "aggregation": "arithmetic mean of seven daily scores, Monday through Sunday",
+            "houseSystem": "whole-sign houses from natal Moon sign",
+            "rulesetVersion": RULESET_VERSION,
+            "scoreMeaning": "experimental relative index; not a probability",
+        },
+    }
