@@ -62,3 +62,19 @@ def test_daily_rashifal_rejects_unknown_sign():
         headers=headers,
     )
     assert response.status_code == 422
+
+
+def test_weekly_rashifal_route_returns_monday_to_sunday_aggregation():
+    client, headers = make_client()
+    response = client.get(
+        "/v1/rashifal/weekly",
+        params={"rashi": "virgo", "date": "2026-12-11", "lang": "hi"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["period"] == "weekly"
+    assert body["weekStart"] == "2026-12-07"
+    assert body["weekEnd"] == "2026-12-13"
+    assert len(body["daily"]) == 7
+    assert set(body["categories"]) == {"love", "career", "health", "money"}
