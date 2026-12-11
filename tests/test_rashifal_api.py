@@ -51,7 +51,7 @@ def test_daily_rashifal_rejects_unknown_sign():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/daily",
-        params={"rashi": "ophiuchus", "date": "2026-12-11"},
+        params={"rashi": "ophiuchus", "date": "2026-12-11", "lat": 23.0225, "lon": 72.5714},
         headers=headers,
     )
     assert response.status_code == 422
