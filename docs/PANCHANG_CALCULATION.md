@@ -1,6 +1,6 @@
 # How We Calculate Panchang Data
 
-This document describes how `panchang-engine` (v1.1.0) computes one day's Panchang. It is derived from the source code; file references are given so each rule can be checked.
+This document describes how `panchang-engine` (v1.2.0) computes one day's Panchang. It is derived from the source code; file references are given so each rule can be checked.
 
 **Principle:** the engine *calculates* from astronomy; MongoDB only stores and serves results. No Swiss Ephemeris / AGPL code is used.
 
@@ -254,7 +254,7 @@ A result is rejected if any of these hold. The basic checks come first; the deep
 
 ## 11. Stored document and reproducibility (`app/services/document.py`)
 
-Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and the stored `engineVersion`. For the default `drik-v1` convention that is the plain engine version (1.2.0); any other convention is stored as e.g. `1.2.0+astronomical`, so switching `PANCHANG_CONVENTION` can never serve records from another convention. The record also stores convention name/version/parameters, SHA-256 of the ephemeris file and the rule-set versions (masa, timings, nakshatra-muhurta), all included in `inputHash`. Changing a rule set or convention parameter still requires bumping `ENGINE_VERSION` (or `CONVENTION_VERSIONS`).
+Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and the stored `engineVersion`. The engine version/cache identity includes the convention name and convention version (for example, `1.2.0+drik-v1@1` or `1.2.0+astronomical@1`), so switching `PANCHANG_CONVENTION` or its version cannot serve records from another convention. The record also stores convention name/version/parameters, SHA-256 of the ephemeris file and the rule-set versions (masa, timings, nakshatra-muhurta), all included in `inputHash`. Changing a rule set or convention parameter still requires bumping `ENGINE_VERSION` (or `CONVENTION_VERSIONS`).
 
 A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, Phalguna, quality gate passes).
 
