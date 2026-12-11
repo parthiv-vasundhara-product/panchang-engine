@@ -76,7 +76,7 @@ class PanchangService:
             raise ServiceError("INVALID_TIMEZONE", f"unknown timezone {loc['timezone']!r}", 400)
         with self._calc_lock:
             result = compute_daily(self.adapter, to_engine_location(loc), local_date)
-        problems = check_daily(result)
+            problems = check_daily(result, self.adapter)
         if problems:
             raise ServiceError("CALCULATION_QUALITY_GATE_FAILED",
                                "not published: " + ", ".join(problems), 422)
@@ -205,6 +205,6 @@ class PanchangService:
             "vara_friday": r["vara"]["name"] == "Friday",
             "tithi_purnima_at_sunrise": r["tithi"]["atSunrise"]["name"] == "Purnima",
             "masa_phalguna": r["masa"]["amanta"]["name"] == "Phalguna",
-            "quality_gate": check_daily(r) == [],
+            "quality_gate": check_daily(r, self.adapter) == [],
         }
         return {"passed": all(checks.values()), "checks": checks}

@@ -91,3 +91,66 @@ def test_lahiri_epoch_jd_is_1956_03_21():
     from datetime import datetime, timedelta
     from app.astronomy.ayanamsha import LAHIRI_EPOCH_JD_TT
     assert datetime(2000, 1, 1, 12) + timedelta(days=LAHIRI_EPOCH_JD_TT - 2451545.0) == datetime(1956, 3, 21)
+
+
+# ---- Phase 2: quality-gate invariants ----------------------------------------------------------------
+def _day(adapter):
+    import copy
+    from datetime import date
+    from app.domain.daily_panchang import Location, compute_daily
+    r = compute_daily(adapter, Location("t", 23.0225, 72.5714, "Asia/Kolkata"), date(2025, 3, 14))
+    return copy.deepcopy(r)
+
+
+def test_gate_accepts_a_good_day(adapter):
+    from app.domain.quality import check_daily
+    assert check_daily(_day(adapter), adapter) == []
+
+
+def test_gate_rejects_wrong_tithi_number(adapter):
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    r["tithi"]["atSunrise"]["number"] = 3
+    r["tithi"]["intervals"][0]["number"] = 3
+    assert "TITHI_DISAGREES_WITH_LONGITUDES" in check_daily(r, adapter)
+
+
+def test_gate_rejects_overlap_and_atsunrise_mismatch(adapter):
+    from datetime import datetime, timedelta
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    iv = r["karana"]["intervals"]
+    assert len(iv) >= 2
+    iv[1]["startsAtUtc"] = (datetime.fromisoformat(iv[0]["endsAtUtc"]) - timedelta(minutes=5)).isoformat()
+    assert "KARANA_INTERVAL_GAP" in check_daily(r, adapter)          # overlap is caught by the seam check
+    r = _day(adapter)
+    r["nakshatra"]["atSunrise"]["endsAtUtc"] = "2000-01-01T00:00:00+00:00"
+    assert "NAKSHATRA_ATSUNRISE_MISMATCH" in check_daily(r, adapter)
+
+
+def test_gate_rejects_bad_event_and_timing(adapter):
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    r["sun"]["sunset"]["atLocal"] = "not-a-date"
+    assert "EVENT_INVALID_SUNSET" in check_daily(r, adapter)
+    r = _day(adapter)
+    r["timings"][0]["endsAtUtc"] = r["timings"][0]["startsAtUtc"]
+    assert any(p.startswith("TIMING_INVALID_") for p in check_daily(r, adapter))
+
+
+def test_gate_rejects_masa_not_containing_sunrise(adapter):
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    r["masa"]["monthEndsAtUtc"] = r["masa"]["monthStartsAtUtc"]
+    assert "MASA_DOES_NOT_CONTAIN_SUNRISE" in check_daily(r, adapter)
+
+
+def test_crossing_raises_on_invalid_bracket(adapter):
+    from datetime import datetime, timezone
+    from app.domain import angas
+    base = datetime(2025, 3, 14, 6, tzinfo=timezone.utc)
+    a = float(angas._angle(adapter, "tithi", base, 0.0))
+    with pytest.raises(RuntimeError):      # target already passed at t0: forward bracket starts past it
+        angas._crossing(adapter, "tithi", base, 0.0, (a - 1.0) % 360.0, forward=True)
+    with pytest.raises(RuntimeError):      # target still ahead at t0: backward bracket starts before it
+        angas._crossing(adapter, "tithi", base, 0.0, (a + 1.0) % 360.0, forward=False)

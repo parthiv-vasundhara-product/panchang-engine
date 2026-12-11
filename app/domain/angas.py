@@ -106,11 +106,15 @@ def _crossing(adapter, kind, base, t0_s, target, forward,
         hits = np.nonzero(g >= 0.0)[0]
         if hits.size == 0:
             raise RuntimeError("boundary not found (forward)")
+        if hits[0] == 0:
+            raise RuntimeError("boundary bracket invalid: angle already past target at the start (forward)")
         hi, lo = offs[hits[0]], offs[hits[0] - 1]
     else:
         hits = np.nonzero(g < 0.0)[0]
         if hits.size == 0:
             raise RuntimeError("boundary not found (backward)")
+        if hits[0] == 0:
+            raise RuntimeError("boundary bracket invalid: angle already before target at the start (backward)")
         lo, hi = offs[hits[0]], offs[hits[0] - 1]
     # bisection: g(lo) < 0 <= g(hi)
     while hi - lo > tol_s:
