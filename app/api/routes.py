@@ -91,8 +91,10 @@ def cities(search: str | None = Query(default=None, max_length=60, description="
 
 
 def _require_pair(lat, lon):
-    if (lat is None) != (lon is None):
-        raise ValueError("lat and lon must be given together")
+    if lat is None or lon is None:
+        raise ValueError("lat and lon are required; the API does not assume a default city")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("lat must be between -90 and 90 and lon between -180 and 180")
 
 
 @internal.get("/rashifal/daily", tags=["Rashifal"], summary="Experimental daily Moon-sign Rashifal")
@@ -101,8 +103,8 @@ def daily_rashifal(
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
         svc: PanchangService = Depends(get_service)):
     """Deterministic experimental Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
     try:
