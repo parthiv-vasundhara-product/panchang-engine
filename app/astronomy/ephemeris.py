@@ -126,6 +126,82 @@ class AstronomyAdapter:
         moon = (self._tropical_true_lon_deg(self._moon, t) - ayan - self._conv["moon_arcsec"] / 3600.0) % 360.0
         return sun, moon
 
+    def sidereal_planetary_positions(self, instant_utc: datetime) -> dict:
+        """Nine geocentric sidereal graha longitudes and daily motion.
+
+        Rashifal uses an explicit Lahiri-true convention, independent of the
+        empirical drik-v1 offsets used by Panchang. The existing Panchang
+        sidereal_longitudes() method and its results are not changed.
+        Rahu/Ketu are mean lunar nodes; speed is degrees per day.
+        """
+        if instant_utc.tzinfo is None:
+            raise ValueError("instant_utc must be timezone-aware")
+
+        from .ayanamsha import lahiri_mean_ayanamsha_deg
+
+        instant = instant_utc.astimezone(timezone.utc)
+        body_candidates = {
+            "sun": ("sun",),
+            "moon": ("moon",),
+            "mars": ("mars", "mars barycenter"),
+            "mercury": ("mercury",),
+            "jupiter": ("jupiter barycenter", "jupiter"),
+            "venus": ("venus",),
+            "saturn": ("saturn barycenter", "saturn"),
+        }
+        bodies = {}
+        for graha, candidates in body_candidates.items():
+            for candidate in candidates:
+                try:
+                    bodies[graha] = self.eph[candidate]
+                    break
+                except KeyError:
+                    continue
+            if graha not in bodies:
+                raise RuntimeError(
+                    f"DE440s does not contain a supported ephemeris target for {graha}"
+                )
+
+        def calculate(at: datetime) -> dict:
+            t = self.make_time(at)
+            dpsi_rad, _ = iau2000b_radians(t)
+            ayan = lahiri_mean_ayanamsha_deg(t.tt) + np.degrees(dpsi_rad)
+            result = {}
+            for graha, body in bodies.items():
+                apparent = self._earth.at(t).observe(body).apparent()
+                _, longitude, _ = apparent.ecliptic_latlon(epoch="date")
+                result[graha] = (float(longitude.degrees) - float(ayan)) % 360.0
+
+            # Meeus mean longitude of the ascending lunar node (tropical),
+            # converted to sidereal with the same Lahiri-true ayanamsha.
+            jd = float(np.asarray(t.tt))
+            centuries = (jd - 2451545.0) / 36525.0
+            omega = (125.04452 - 1934.136261 * centuries
+                     + 0.0020708 * centuries**2 + centuries**3 / 450000.0) % 360.0
+            rahu = (omega - float(ayan)) % 360.0
+            result["rahu"] = rahu
+            result["ketu"] = (rahu + 180.0) % 360.0
+            return result
+
+        before = calculate(instant - __import__("datetime").timedelta(hours=12))
+        current = calculate(instant)
+        after = calculate(instant + __import__("datetime").timedelta(hours=12))
+        positions = {}
+        for graha, longitude in current.items():
+            delta = (after[graha] - before[graha] + 180.0) % 360.0 - 180.0
+            speed = delta  # 24-hour span, therefore degrees/day
+            positions[graha] = {
+                "longitude": round(longitude, 8),
+                "speed": round(speed, 8),
+                "retrograde": speed < 0.0,
+            }
+        return {
+            "positions": positions,
+            "ayanamsha": "Lahiri true (IAU 2000B nutation)",
+            "nodeMethod": "mean",
+            "referenceTime": instant.isoformat(),
+        }
+
     # ---- rise / set ---------------------------------------------------
     def rise_set(self, body_name: str, lat: float, lon: float,
                  start_utc: datetime, end_utc: datetime, elevation_m: float = 0.0):
