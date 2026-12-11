@@ -104,7 +104,7 @@ def test_daily_calculates_then_serves_from_database(client, db):
     assert d["calculation"]["status"] == "quality_gate_passed"
     assert d["calculation"]["referenceValidation"] == "not_verified"
     assert d["calculation"]["traditionalReview"] == "pending"
-    assert d["calculation"]["engineVersion"] == "1.2.0"
+    assert d["calculation"]["engineVersion"] == "1.2.0+drik-v1@1"
     assert d["sun"]["sunrise"]["status"] == "available"
     assert {t["type"] for t in d["timings"]} >= {"rahu_kaal", "choghadiya", "hora"}
 
