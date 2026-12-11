@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hmac
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from ..config import ENGINE_NAME, ENGINE_VERSION, EPHEMERIS_NAME
 from ..services.panchang_service import PanchangService, ServiceError
+from ..rashifal.engine import generate_daily_rashifal, generate_transits, generate_weekly_rashifal
 from .schemas import RunRequest
 
 
@@ -87,6 +88,74 @@ def cities(search: str | None = Query(default=None, max_length=60, description="
              "geonameId": d.get("geonameId"),
              "latitude": d["latitude"], "longitude": d["longitude"], "timezone": d["timezone"]}
             for d in docs]
+
+
+def _require_pair(lat, lon):
+    if lat is None or lon is None:
+        raise ValueError("lat and lon are required; the API does not assume a default city")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("lat must be between -90 and 90 and lon between -180 and 180")
+
+
+@internal.get("/rashifal/daily", tags=["Rashifal"], summary="Experimental daily Moon-sign Rashifal")
+def daily_rashifal(
+        rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
+        date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
+        svc: PanchangService = Depends(get_service)):
+    """Deterministic experimental Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
+        svc.check_date(day)
+        return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
+
+
+@internal.get("/rashifal/weekly", tags=["Rashifal"], summary="Experimental weekly Moon-sign Rashifal")
+def weekly_rashifal(
+        rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
+        date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
+        svc: PanchangService = Depends(get_service)):
+    """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
+        week_start = day - timedelta(days=day.weekday())
+        for offset in range(7):
+            svc.check_date(week_start + timedelta(days=offset))
+        return generate_weekly_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
+
+
+@internal.get("/rashifal/transits", tags=["Rashifal"], summary="Nine sidereal graha positions for a date")
+def rashifal_transits(
+        date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        svc: PanchangService = Depends(get_service)):
+    """Return geocentric sidereal positions (Panchang convention) at local sunrise of the reference location."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        _require_pair(lat, lon)
+        svc.check_date(day)
+        return generate_transits(svc.adapter, day, timezone, lang, lat, lon)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
 
 @internal.get("/panchang", tags=["Panchang"], summary="Panchang for a day, by city or by coordinates",

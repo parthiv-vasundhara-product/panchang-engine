@@ -1,0 +1,64 @@
+{
+  "version": "gochar-experimental-2.0.0",
+  "status": "UNREVIEWED: heuristic rule set; a qualified Jyotish reviewer must approve it before the scores are presented as validated",
+  "notes": [
+    "House numbers are counted from the natal Moon sign (whole-sign Gochar).",
+    "favourableHouses: the commonly cited Gochar-from-Moon tables (Phaladeepika / BPHS-derived); every other house counts as unfavourable. Reviewer to confirm each list and cite the exact verse.",
+    "Rahu and Ketu are always six houses apart, so they enter the score as ONE combined term (mean of both contributions) instead of two independent votes.",
+    "dignity: exaltation, own-sign and debilitation are the standard table; other signs use the natural friend/neutral/enemy relation of the sign lord (verified against the 'Residing in' state Drik prints for 11 Dec 2026). Mooltrikona is not modelled.",
+    "combustion: classical angular orbs (Surya Siddhanta / BPHS style). Drik Panchang does NOT use fixed orbs; it publishes visibility-based asta times (its Mercury asta starts and ends at 9.8 to 17.5 degrees of elongation in 2026), so this module disagrees with Drik near the orb limit.",
+    "retrograde: an experimental attenuation of the planet's contribution, not a classical rule.",
+    "aspects: experimental Graha Drishti (planet-specific aspect offsets) mapped onto whole-sign houses; this is distinct from Rashi Drishti.",
+    "nodeAspectPolicy: Rahu and Ketu each emit their configured experimental aspect rays; their base-score contribution is combined as one vote."
+  ],
+  "graha": ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn"],
+  "favourableHouses": {
+    "sun": [3, 6, 10, 11],
+    "moon": [1, 3, 6, 7, 10, 11],
+    "mars": [3, 6, 11],
+    "mercury": [2, 4, 6, 8, 10, 11],
+    "jupiter": [2, 5, 7, 9, 11],
+    "venus": [1, 2, 3, 4, 5, 8, 9, 11, 12],
+    "saturn": [3, 6, 11],
+    "nodes": [3, 6, 11]
+  },
+  "categoryWeights": {
+    "love":   {"venus": 5, "jupiter": 3, "moon": 2, "mars": 2, "saturn": 1, "nodes": 2},
+    "career": {"sun": 3, "saturn": 4, "mercury": 3, "jupiter": 3, "mars": 2, "nodes": 2},
+    "health": {"sun": 2, "moon": 2, "mars": 2, "saturn": 3, "jupiter": 1, "nodes": 2},
+    "money":  {"jupiter": 4, "venus": 3, "mercury": 3, "saturn": 2, "sun": 1, "nodes": 2}
+  },
+  "keyHouses": {"love": [5, 7], "career": [6, 10], "health": [1, 6], "money": [2, 11]},
+  "signLords": ["mars", "venus", "mercury", "moon", "sun", "mercury", "venus", "mars", "jupiter", "saturn", "saturn", "jupiter"],
+  "exaltationSign": {"sun": 0, "moon": 1, "mars": 9, "mercury": 5, "jupiter": 3, "venus": 11, "saturn": 6},
+  "debilitationSign": {"sun": 6, "moon": 7, "mars": 3, "mercury": 11, "jupiter": 9, "venus": 5, "saturn": 0},
+  "ownSigns": {"sun": [4], "moon": [3], "mars": [0, 7], "mercury": [2, 5], "jupiter": [8, 11], "venus": [1, 6], "saturn": [9, 10]},
+  "naturalFriends": {
+    "sun": ["moon", "mars", "jupiter"], "moon": ["sun", "mercury"], "mars": ["sun", "moon", "jupiter"],
+    "mercury": ["sun", "venus"], "jupiter": ["sun", "moon", "mars"], "venus": ["mercury", "saturn"],
+    "saturn": ["mercury", "venus"]
+  },
+  "naturalEnemies": {
+    "sun": ["venus", "saturn"], "moon": [], "mars": ["mercury"], "mercury": ["moon"],
+    "jupiter": ["mercury", "venus"], "venus": ["sun", "moon"], "saturn": ["sun", "moon", "mars"]
+  },
+  "dignityAdjustment": {"exalted": 0.4, "own": 0.3, "friend": 0.15, "neutral": 0.0, "enemy": -0.15, "debilitated": -0.4},
+  "retrogradeFactor": 0.8,
+  "combustion": {
+    "model": "classical-orb",
+    "factor": 0.5,
+    "orbDegrees": {"moon": 12.0, "mars": 17.0, "mercury": 14.0, "jupiter": 11.0, "venus": 10.0, "saturn": 15.0},
+    "retrogradeOrbDegrees": {"mercury": 12.0, "venus": 8.0}
+  },
+  "aspectSystem": "graha-drishti-whole-sign-houses-experimental",
+  "nodeAspectPolicy": "separate-rahu-and-ketu-aspect-rays;combined-base-score-vote",
+  "aspects": {
+    "houses": {"sun": [7], "moon": [7], "mars": [4, 7, 8], "mercury": [7], "jupiter": [5, 7, 9], "venus": [7], "saturn": [3, 7, 10], "rahu": [5, 7, 9], "ketu": [5, 7, 9]},
+    "nature": {"sun": -1, "moon": 0, "mars": -1, "mercury": 1, "jupiter": 1, "venus": 1, "saturn": -1, "rahu": -1, "ketu": -1},
+    "weight": 0.1,
+    "cap": 0.4
+  },
+  "score": {"centre": 55, "span": 45, "min": 5, "max": 95},
+  "bands": {"supportiveMin": 60, "challengingBelow": 40},
+  "saturnFlags": {"sadeSatiHouses": [12, 1, 2], "ashtamaHouse": 8, "kantakaHouses": [4, 7, 10]}
+}
