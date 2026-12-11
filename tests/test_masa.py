@@ -83,3 +83,129 @@ def test_season(adapter):
     s = day(adapter, 2025, 8, 1)["season"]
     assert (s["ritu"], s["ayana"], s["drikRitu"]) == ("Varsha", "Dakshinayana", "Varsha")
     assert day(adapter, 2025, 1, 10)["season"]["drikRitu"] == "Shishira"  # Drik/Prokerala: Shishir
+
+
+# ---- Phase 4: Sankranti audit trail, Samvat transitions, Ritu / Ayana boundaries ---------------------
+from datetime import datetime, timedelta, timezone
+from app.domain.masa import lunar_month_at, ritu_ayana, sankrantis_between
+
+UTC = timezone.utc
+
+
+def test_sankranti_count_matches_endpoint_rashi_method_over_years(adapter):
+    """The explicit ingress count must agree with the old endpoint-rashi test for every month 2024-2027,
+    and no ordinary month has two ingresses."""
+    from app.domain.masa import _rashi
+    t, end = datetime(2024, 1, 1, tzinfo=UTC), datetime(2028, 1, 1, tzinfo=UTC)
+    n = 0
+    while t < end:
+        m = lunar_month_at(adapter, t)
+        r0, r1 = _rashi(adapter, m.starts_at), _rashi(adapter, m.ends_at)
+        assert m.is_adhika == (r0 == r1), m.starts_at
+        assert m.kshaya_possible == ((r1 - r0) % 12 == 2), m.starts_at
+        assert len(m.sankrantis) == (0 if m.is_adhika else 1), m.starts_at
+        assert all(m.starts_at < datetime.fromisoformat(x["atUtc"]) < m.ends_at for x in m.sankrantis)
+        n += 1
+        t = m.ends_at + timedelta(days=2)
+    assert n >= 48
+
+
+def test_sankrantis_are_found_with_rashi_wraparound(adapter):
+    """Meena -> Mesha (2025-04-14 sidereal Mesha sankranti) and Dhanu -> Makara (Jan 2025)."""
+    s = sankrantis_between(adapter, datetime(2025, 4, 1, tzinfo=UTC), datetime(2025, 4, 30, tzinfo=UTC))
+    assert [x["name"] for x in s] == ["Mesha"] and s[0]["rashi"] == 1
+    assert datetime.fromisoformat(s[0]["atUtc"]).date().isoformat() in ("2025-04-13", "2025-04-14")
+    s = sankrantis_between(adapter, datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 1, 31, tzinfo=UTC))
+    assert [x["name"] for x in s] == ["Makara"]
+    assert sankrantis_between(adapter, datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 1, 10, tzinfo=UTC)) == []
+
+
+def test_adhika_month_has_zero_sankranti_and_decision(adapter):
+    m = lunar_month_at(adapter, datetime(2023, 8, 1, tzinfo=UTC))      # Adhika Shravana 2023
+    assert m.is_adhika and m.sankrantis == () and m.decision == "NO_SANKRANTI_ADHIKA"
+    n = lunar_month_at(adapter, datetime(2025, 3, 14, tzinfo=UTC))
+    assert not n.is_adhika and n.decision == "ONE_SANKRANTI_NIJA" and len(n.sankrantis) == 1
+
+
+def test_masa_info_exposes_sankranti_trail(adapter):
+    r = day(adapter, 2025, 3, 14)
+    assert r["masa"]["decision"] == "ONE_SANKRANTI_NIJA"
+    assert r["masa"]["sankrantis"][0]["name"] == "Meena"
+
+
+def _vikram(adapter, y, m, d):
+    s = day(adapter, y, m, d)["masa"]["samvat"]
+    return s["vikramChaitradi"], s["vikramKartikadi"], s["shaka"]
+
+
+@pytest.mark.parametrize("before,after,chaitradi", [
+    ((2024, 4, 8), (2024, 4, 9), (2080, 2081)),       # Gudi Padwa 2024-04-09
+    ((2025, 3, 29), (2025, 3, 30), (2081, 2082)),     # Gudi Padwa 2025-03-30
+    # Gudi Padwa 2026-03-19, but Ahmedabad sunrise (~06:45 IST) precedes the new moon (06:53 IST), so the
+    # sunrise-assigned label flips on 03-20.  Festival date != sunrise month label (festival rules are separate).
+    ((2026, 3, 18), (2026, 3, 20), (2082, 2083)),
+])
+def test_chaitradi_year_transitions(adapter, before, after, chaitradi):
+    assert _vikram(adapter, *before)[0] == chaitradi[0]
+    assert _vikram(adapter, *after)[0] == chaitradi[1]
+    assert _vikram(adapter, *after)[2] == chaitradi[1] - 135
+
+
+@pytest.mark.parametrize("before,after,kartikadi", [
+    ((2024, 11, 1), (2024, 11, 2), (2080, 2081)),     # Gujarati New Year 2024-11-02
+    ((2025, 10, 21), (2025, 10, 22), (2081, 2082)),   # Gujarati New Year 2025-10-22
+])
+def test_gujarati_kartikadi_year_transitions(adapter, before, after, kartikadi):
+    assert _vikram(adapter, *before)[1] == kartikadi[0]
+    assert _vikram(adapter, *after)[1] == kartikadi[1]
+
+
+def test_samvat_across_gregorian_year_boundary(adapter):
+    """Pausha / Magha / Phalguna fall in Jan-Mar but still belong to the previous Chaitra-year."""
+    for ymd in [(2025, 1, 10), (2025, 2, 10), (2025, 3, 14), (2026, 1, 14)]:
+        c, k, sh = _vikram(adapter, *ymd)
+        y = ymd[0]
+        assert c == y + 56 and k == y + 56 and sh == c - 135, ymd
+    # December (Margashirsha/Pausha) belongs to the Chaitra-year that began that spring
+    assert _vikram(adapter, 2025, 12, 5)[0] == 2082
+
+
+def test_krishna_paksha_purnimanta_month_label_changes_at_amavasya(adapter):
+    """Purnimanta month starts the day after Purnima; Amanta only after Amavasya."""
+    a = day(adapter, 2025, 3, 14)     # Purnima, Phalguna in both
+    b = day(adapter, 2025, 3, 15)     # Krishna Pratipada: purnimanta already Chaitra, amanta still Phalguna
+    assert a["masa"]["purnimanta"]["name"] == "Phalguna"
+    assert b["masa"]["purnimanta"]["name"] == "Chaitra" and b["masa"]["amanta"]["name"] == "Phalguna"
+
+
+@pytest.mark.parametrize("sid_lon,ritu_before,ritu_after", [
+    (30.0, "Vasanta", "Grishma"), (90.0, "Grishma", "Varsha"), (150.0, "Varsha", "Sharad"),
+    (210.0, "Sharad", "Hemanta"), (270.0, "Hemanta", "Shishira"), (330.0, "Shishira", "Vasanta"),
+])
+def test_all_six_ritu_boundaries(adapter, sid_lon, ritu_before, ritu_after):
+    at = _ingress_time(adapter, sid_lon)
+    assert ritu_ayana(adapter, at - timedelta(minutes=1))["ritu"] == ritu_before
+    assert ritu_ayana(adapter, at + timedelta(minutes=1))["ritu"] == ritu_after
+
+
+@pytest.mark.parametrize("sid_lon,before,after", [
+    (270.0, "Dakshinayana", "Uttarayana"), (90.0, "Uttarayana", "Dakshinayana")])
+def test_both_ayana_boundaries(adapter, sid_lon, before, after):
+    at = _ingress_time(adapter, sid_lon)
+    assert ritu_ayana(adapter, at - timedelta(minutes=1))["ayana"] == before
+    assert ritu_ayana(adapter, at + timedelta(minutes=1))["ayana"] == after
+
+
+def test_ritu_fields_state_their_basis(adapter):
+    s = ritu_ayana(adapter, datetime(2025, 3, 14, tzinfo=UTC))
+    assert (s["rituBasis"], s["drikRituBasis"], s["ayanaBasis"]) == ("sidereal-sun", "tropical-sun", "sidereal-sun")
+
+
+def _ingress_time(adapter, sid_lon):
+    """UTC instant (2025) when the sidereal Sun reaches sid_lon, via the sankranti finder."""
+    rashi = int(sid_lon // 30.0) + 1
+    for start in (datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 7, 1, tzinfo=UTC)):
+        for x in sankrantis_between(adapter, start, start + timedelta(days=185)):
+            if x["rashi"] == rashi:
+                return datetime.fromisoformat(x["atUtc"])
+    raise AssertionError(f"no ingress for {sid_lon}")

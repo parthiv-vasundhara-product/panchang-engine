@@ -5,7 +5,7 @@ Self-hosted Panchang calculation service for India. The engine **calculates**; M
 - Astronomy: Skyfield (MIT) + JPL DE440s ephemeris (public domain). **No Swiss Ephemeris / AGPL code.**
 - Ayanamsha: Lahiri, implemented in `app/astronomy/ayanamsha.py`.
 - API: FastAPI (private, internal token). Storage: MongoDB (`pymongo`), one database: `panchang_engine`.
-- Status: **beta** (see [Status and limits](#status-and-limits)). Version 1.1.0.
+- Status: **beta** (see [Status and limits](#status-and-limits)). Version 1.2.0.
 
 ## Contents
 

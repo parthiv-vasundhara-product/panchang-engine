@@ -77,7 +77,7 @@ Two conventions exist; **`drik-v1` is the default** (env `PANCHANG_CONVENTION`).
 | Moonrise/set horizon | 0° (Moon centre, geometric horizon) | −34′ refraction, 0.25° upper-limb radius |
 | Moon event window | sunrise → next sunrise | civil day (midnight → midnight) |
 
-`drik-v1` is an **empirical fit** to Drik Panchang (11 city-days, 43 Tithi/Karana/Yoga/Nakshatra end times; all within the one-minute display window). It was sampled only from 2025–2030 and 6 cities, so re-verify before relying on it elsewhere.
+`drik-v1` is an **empirical compatibility convention**, not part of the standard Lahiri definition. It is derived from Drik Panchang (11 city-days, 43 Tithi/Karana/Yoga/Nakshatra end times, 2025–2030, 6 cities). The derivation is reproducible: `validation/fit_drik_offsets.py` refits the offsets from the baseline (no nutation, no offsets) using **calibration samples only** and checks them on **holdout samples** it never fitted on. Current result: the calibration-only fit gives ayanamsha offset +23.6″ and Moon offset −16.0″ (shipped: +24.4″ / −20.0″), and all holdout residuals lie in the expected +0..+65 s window (Drik shows truncated minutes). Each stored record carries the convention name, version and parameters. Sample size is still small: re-verify before relying on it elsewhere.
 
 ### 2.4 Sunrise and sunset
 
@@ -153,10 +153,11 @@ The Paksha comes from the Tithi at sunrise.
 
 1. Find the **new moon** that starts the current lunar month and the next one (Moon−Sun elongation crossing 0°): hourly scan in a ±84 h window around a mean-rate guess (12.1907°/day), then bisection. The window must bracket exactly one crossing.
 2. A month runs **new moon → new moon** (Amanta).
-3. The Sun's sidereal rashi (1 = Mesha … 12 = Meena) is read at both new moons: `r0` (start), `r1` (end).
+   Every **sankranti** (sidereal solar ingress, 6-hour scan + bisection) strictly inside the month is found explicitly and stored with the decision (`masa.sankrantis`, `masa.decision`).
+3. The Sun's sidereal rashi (1 = Mesha … 12 = Meena) at the starting new moon is `r0`.
 4. **Name** comes from the rashi at the *starting* new moon: `name_index = r0 mod 12` (Meena → Chaitra, Mesha → Vaishakha, …).
-5. **Adhika:** `r0 == r1` — no sankranti inside the month. It shares its name with the following Nija month.
-6. **Kshaya possible:** `(r1 − r0) mod 12 == 2` — flagged, not resolved (rare).
+5. **Adhika:** zero sankrantis inside the month (`NO_SANKRANTI_ADHIKA`). It shares its name with the following Nija month. Tests confirm this agrees with the older endpoint-rashi test for every month 2024–2027.
+6. **Kshaya possible:** two or more sankrantis (`MULTIPLE_SANKRANTIS_KSHAYA_POSSIBLE`). Naming rules need expert approval, so the service **refuses to publish** these days: HTTP 422 `UNSUPPORTED_CALENDAR_CASE`. No month 2020–2035 triggers it.
 
 ### 6.2 Amanta vs Purnimanta
 
@@ -180,6 +181,7 @@ shaka           = vikramChaitradi − 135
 
 Evaluated at sunrise:
 
+- Every field names its basis in the output (`rituBasis`, `drikRituBasis`, `ayanaBasis`). Boundaries are lower-inclusive. Both profiles return both Ritu values; `drikRitu` is the one matching Drik/Prokerala.
 - **Ritu (sidereal):** 60° seasons of the sidereal Sun, shifted by 30° so Meena+Mesha = Vasanta.
 - **Drik Ritu (`drikRitu`):** same, but using the **tropical** Sun (Vasanta = 330°–30°), as Drik/Prokerala display it.
 - **Ayana:** Uttarayana when the sidereal Sun is in 270°–90°, otherwise Dakshinayana.
@@ -236,18 +238,23 @@ Both use: Drik system, Lahiri sidereal ayanamsha, `local_sunrise` day assignment
 
 ## 10. Quality gate (`app/domain/quality.py`)
 
-A result is rejected if any of these hold:
+A result is rejected if any of these hold. The basic checks come first; the deeper invariants then run against the adapter:
 
 - Sunrise or sunset unavailable; result incomplete.
 - `sunrise >= next_sunrise`.
 - For each of Tithi, Nakshatra, Yoga, Karana: no intervals; first interval does not contain sunrise; last interval ends before next sunrise; any gap > 5 s between consecutive intervals.
 - Timings or Masa missing.
+- Invalid or unparsable UTC/local event times; sunrise < sunset < next sunrise violated.
+- Any interval, or timing, whose start is not before its end.
+- `atSunrise` not identical to the first interval.
+- Month not containing sunrise.
+- Tithi, Karana, Nakshatra, Yoga, Pada and Paksha **recomputed from the Sun/Moon longitudes at sunrise** and compared with the stored values; longitudes must be finite and within [0, 360).
 
 ---
 
 ## 11. Stored document and reproducibility (`app/services/document.py`)
 
-Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and engine version, so changing any rule invalidates stale records.
+Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and the stored `engineVersion`. For the default `drik-v1` convention that is the plain engine version (1.2.0); any other convention is stored as e.g. `1.2.0+astronomical`, so switching `PANCHANG_CONVENTION` can never serve records from another convention. The record also stores convention name/version/parameters, SHA-256 of the ephemeris file and the rule-set versions (masa, timings, nakshatra-muhurta), all included in `inputHash`. Changing a rule set or convention parameter still requires bumping `ENGINE_VERSION` (or `CONVENTION_VERSIONS`).
 
 A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, Phalguna, quality gate passes).
 
@@ -256,7 +263,9 @@ A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, 
 ## 12. Known limits
 
 - `drik-v1` offsets are empirical (see §2.3); only 2025–2030 / 6 cities sampled.
-- Kshaya months are flagged, not resolved.
+- Kshaya months are detected and **not published** (no naming rules approved).
+- Festival dates are not calculated (only tithi markers); that needs a separate versioned rule module.
+- A Panchang day's month/year label follows the sunrise: e.g. Gudi Padwa 2026 is 19 March, but Ahmedabad sunrise is before that day's new moon, so the Chaitra/Vikram 2083 label starts on 20 March.
 - Rule sets (`masa-v1`, `standard-v4`, `nakshatra-muhurta-v1`) are marked as needing approval by a Panchang domain expert.
 - No sunrise-based output for locations with no sunrise on the date.
 - Validated range is 2020–2035, narrower than the ephemeris's 1849–2150.
@@ -264,3 +273,7 @@ A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, 
 ## 13. How results are validated
 
 Scripts in `validation/` compare output against Drik Panchang, Prokerala, NOAA solar calculations and moon-phase/moon-event references (`compare_drik*.py`, `compare_prokerala*.py`, `noaa_sun.py`, `run_validation.py`). Unit tests live in `tests/`.
+
+- `validation/residuals.py` writes `validation/reports/residuals.md`: signed residuals per metric. Neutral astronomical references (timeanddate; `astronomical` convention) are kept separate from the Drik-compatibility comparison (`drik-v1`).
+- `validation/fit_drik_offsets.py` writes `validation/reports/drik_fit.md`: calibration/holdout fit of the Drik offsets.
+- `tests/test_boundaries.py`: one millisecond either side of every anga kind's boundary, 0°/360° wraparound, DST days, date-line zones, polar no-sunrise, high elevation. `tests/test_masa.py`: sankranti trail, Gudi Padwa / Gujarati New Year / Gregorian-year-boundary Samvat checks, all six Ritu and both Ayana boundaries.

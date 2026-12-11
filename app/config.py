@@ -9,7 +9,7 @@ from pathlib import Path
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"   # next to app/, whatever the current folder
 
 ENGINE_NAME = "panchang-engine"
-ENGINE_VERSION = "1.1.0"  # 1.1.0: drik-v1 convention is the default
+ENGINE_VERSION = "1.2.0"  # 1.1.0: drik-v1 default; 1.2.0: sankranti audit trail, ritu/ayana basis labels
 EPHEMERIS_NAME = "JPL DE440s"
 DEFAULT_CONVENTION = "drik-v1"
 

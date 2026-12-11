@@ -102,7 +102,7 @@ def test_daily_calculates_then_serves_from_database(client, db):
     assert d["calendar"]["masa"]["primarySystem"] == "amanta"          # gujarati profile
     assert d["calendar"]["samvat"]["primaryYear"] == 2081               # Kartikadi
     assert d["calculation"]["status"] == "validated"
-    assert d["calculation"]["engineVersion"] == "1.1.0"
+    assert d["calculation"]["engineVersion"] == "1.2.0"
     assert d["sun"]["sunrise"]["status"] == "available"
     assert {t["type"] for t in d["timings"]} >= {"rahu_kaal", "choghadiya", "hora"}
 
@@ -349,13 +349,13 @@ def test_calculation_records_convention_and_rule_sets(client):
     assert c["ruleSets"] == {"masa": "masa-v1", "timings": "standard-v4",
                              "nakshatraMuhurtas": "nakshatra-muhurta-v1"}
     assert len(c["ephemerisSha256"]) == 64
-    assert c["engineVersion"] == "1.1.0"          # default convention keeps the plain version
+    assert c["engineVersion"] == "1.2.0"          # default convention keeps the plain version
 
 
 def test_other_convention_has_separate_cache_key(adapter):
     from app.config import cache_version
-    assert cache_version("drik-v1") == "1.1.0"
-    assert cache_version("astronomical") == "1.1.0+astronomical"
+    assert cache_version("drik-v1") == "1.2.0"
+    assert cache_version("astronomical") == "1.2.0+astronomical"
 
 
 def test_input_hash_changes_with_convention(adapter):
