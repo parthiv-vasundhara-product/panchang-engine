@@ -1,6 +1,6 @@
 """Lunar month (Masa), Adhika detection, Samvat, Ritu and Ayana.
 
-Rules (Drik / nirayana, rule set "masa-v1"; needs expert approval):
+Rules (Drik / nirayana, rule set "masa-v2"; needs expert approval):
 
 * Amanta lunar month runs new moon -> new moon.
 * It is named from the Sun's sidereal rashi (1=Mesha..12=Meena) at the
