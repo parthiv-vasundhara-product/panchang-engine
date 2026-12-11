@@ -239,6 +239,12 @@ between sources (record it). Findings so far:
 - The Drik conventions (`drik-v1`) were fitted on 11 Drik city-days, so agreement on the main elements is not a fully
   independent test.
 
+## Calculation status and cache identity
+
+Newly generated records use `calculation.status: "quality_gate_passed"` to mean that the internal structural and astronomy invariants passed. This is **not** an independent reference-data validation or traditional Panchang-expert approval: those are explicitly recorded as `referenceValidation: "not_verified"` and `traditionalReview: "pending"`.
+
+The cache identity now includes the astronomy convention version (for example, `1.2.0+drik-v1@1`). After deploying this change, existing daily records will miss the new cache key and be recalculated as requested or during the next precompute run. Existing records are not deleted.
+
 ## Tests
 
 ```powershell
