@@ -2,10 +2,10 @@
 
 Reference: Drik Panchang "Sidereal Planetary Positions" page, Ahmedabad, read live on 2026-12-11 with the page clock at
 15:48:20 IST (Lahiri / Chitra Paksha, geocentric, mean Rahu/Ketu).  Values are copied from the page, not computed.
-Observation (validation, not a guarantee): Drik's positions match this engine best at the page time + ~69 s (about
-the 2026 delta-T of 69.1 s), so the main test also checks that shifted instant with a tighter tolerance.
+The comparison below is deliberately made at the exact timestamp printed by Drik. An empirical ~60-66 s page lag
+was observed in a separate audit, but it is not Delta-T and is not an engine correction or a production test convention.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -54,11 +54,6 @@ def test_nine_grahas_match_drik_at_page_time(adapter):
         assert abs(arcsec_diff(pos[name]["longitude"], drik_longitude(name))) < tol, name
 
 
-def test_non_moon_grahas_match_drik_within_two_arcsec_at_page_time_plus_delta_t(adapter):
-    pos = adapter.sidereal_planetary_positions(PAGE_TIME + timedelta(seconds=69.1))["positions"]
-    for name in DRIK:
-        if name != "moon":
-            assert abs(arcsec_diff(pos[name]["longitude"], drik_longitude(name))) < 2.0, name
 
 
 def test_rashi_nakshatra_pada_and_motion_match_drik(adapter):
