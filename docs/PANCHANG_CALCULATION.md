@@ -1,6 +1,6 @@
 # How We Calculate Panchang Data
 
-This document describes how `panchang-engine` (v1.2.0) computes one day's Panchang. It is derived from the source code; file references are given so each rule can be checked.
+This document describes how `panchang-engine` (v1.2.1) computes one day's Panchang. It is derived from the source code; file references are given so each rule can be checked.
 
 **Principle:** the engine *calculates* from astronomy; MongoDB only stores and serves results. No Swiss Ephemeris / AGPL code is used.
 
@@ -147,7 +147,7 @@ The Paksha comes from the Tithi at sunrise.
 
 ---
 
-## 6. Month, year, season (`app/domain/masa.py`, rule set `masa-v1`)
+## 6. Month, year, season (`app/domain/masa.py`, rule set `masa-v2`)
 
 ### 6.1 Lunar month (Masa)
 
@@ -254,7 +254,7 @@ A result is rejected if any of these hold. The basic checks come first; the deep
 
 ## 11. Stored document and reproducibility (`app/services/document.py`)
 
-Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and the stored `engineVersion`. The engine version/cache identity includes the convention name and convention version (for example, `1.2.0+drik-v1@1` or `1.2.0+astronomical@1`), so switching `PANCHANG_CONVENTION` or its version cannot serve records from another convention. The record also stores convention name/version/parameters, SHA-256 of the ephemeris file and the rule-set versions (masa, timings, nakshatra-muhurta), all included in `inputHash`. Changing a rule set or convention parameter still requires bumping `ENGINE_VERSION` (or `CONVENTION_VERSIONS`).
+Each record stores the profile snapshot, engine name/version, ephemeris, and an **input hash** (SHA-256 over date, lat/lon/timezone, elevation, profile, engine version, ephemeris, Skyfield version and tzdata version). Cache lookups key on location, date, profile id/version and the stored `engineVersion`. The engine version/cache identity includes the convention name and convention version (for example, `1.2.1+drik-v1@1` or `1.2.0+astronomical@1`), so switching `PANCHANG_CONVENTION` or its version cannot serve records from another convention. The record also stores convention name/version/parameters, SHA-256 of the ephemeris file and the rule-set versions (masa, timings, nakshatra-muhurta), all included in `inputHash`. Changing a rule set or convention parameter still requires bumping `ENGINE_VERSION` (or `CONVENTION_VERSIONS`).
 
 A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, Phalguna, quality gate passes).
 
@@ -266,7 +266,7 @@ A built-in self-test checks Holi 2025 in Ahmedabad (Friday, Purnima at sunrise, 
 - Kshaya months are detected and **not published** (no naming rules approved).
 - Festival dates are not calculated (only tithi markers); that needs a separate versioned rule module.
 - A Panchang day's month/year label follows the sunrise: e.g. Gudi Padwa 2026 is 19 March, but Ahmedabad sunrise is before that day's new moon, so the Chaitra/Vikram 2083 label starts on 20 March.
-- Rule sets (`masa-v1`, `standard-v4`, `nakshatra-muhurta-v1`) are marked as needing approval by a Panchang domain expert.
+- Rule sets (`masa-v2`, `standard-v4`, `nakshatra-muhurta-v1`) are marked as needing approval by a Panchang domain expert.
 - No sunrise-based output for locations with no sunrise on the date.
 - Validated range is 2020–2035, narrower than the ephemeris's 1849–2150.
 
