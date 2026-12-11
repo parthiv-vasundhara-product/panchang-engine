@@ -8,6 +8,8 @@ from app.main import create_app
 
 
 class FakeAdapter:
+    convention = "drik-v1"
+
     def sidereal_planetary_positions(self, instant):
         names = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu")
         positions = {}
