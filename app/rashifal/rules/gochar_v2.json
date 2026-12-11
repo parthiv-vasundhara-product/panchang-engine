@@ -8,7 +8,8 @@
     "dignity: exaltation, own-sign and debilitation are the standard table; other signs use the natural friend/neutral/enemy relation of the sign lord (verified against the 'Residing in' state Drik prints for 11 Dec 2026). Mooltrikona is not modelled.",
     "combustion: classical angular orbs (Surya Siddhanta / BPHS style). Drik Panchang does NOT use fixed orbs; it publishes visibility-based asta times (its Mercury asta starts and ends at 9.8 to 17.5 degrees of elongation in 2026), so this module disagrees with Drik near the orb limit.",
     "retrograde: an experimental attenuation of the planet's contribution, not a classical rule.",
-    "aspects: whole-sign (rashi) drishti of the transiting graha onto the category's key houses; benefic aspects add, malefic aspects subtract."
+    "aspects: experimental Graha Drishti (planet-specific aspect offsets) mapped onto whole-sign houses; this is distinct from Rashi Drishti.",
+    "nodeAspectPolicy: Rahu and Ketu each emit their configured experimental aspect rays; their base-score contribution is combined as one vote."
   ],
   "graha": ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn"],
   "favourableHouses": {
@@ -49,6 +50,8 @@
     "orbDegrees": {"moon": 12.0, "mars": 17.0, "mercury": 14.0, "jupiter": 11.0, "venus": 10.0, "saturn": 15.0},
     "retrogradeOrbDegrees": {"mercury": 12.0, "venus": 8.0}
   },
+  "aspectSystem": "graha-drishti-whole-sign-houses-experimental",
+  "nodeAspectPolicy": "separate-rahu-and-ketu-aspect-rays;combined-base-score-vote",
   "aspects": {
     "houses": {"sun": [7], "moon": [7], "mars": [4, 7, 8], "mercury": [7], "jupiter": [5, 7, 9], "venus": [7], "saturn": [3, 7, 10], "rahu": [5, 7, 9], "ketu": [5, 7, 9]},
     "nature": {"sun": -1, "moon": 0, "mars": -1, "mercury": 1, "jupiter": 1, "venus": 1, "saturn": -1, "rahu": -1, "ketu": -1},
