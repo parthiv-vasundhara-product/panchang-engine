@@ -26,7 +26,7 @@ import numpy as np
 from ..astronomy.ephemeris import AstronomyAdapter
 from .angas import _signed_diff
 
-RULE_SET = "masa-v1"
+RULE_SET = "masa-v2"
 MEAN_ELONGATION_DEG_PER_DAY = 12.1907  # mean Moon-Sun rate
 SYNODIC_DAYS = 29.5306
 
