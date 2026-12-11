@@ -170,8 +170,25 @@ class PanchangService:
         run = self.repo.get_run(job_id)
         if not run:
             return
-        profile = self.resolve_profile(run["profile"]["id"], run["profile"]["version"])
-        loc = self.resolve_location(run["location"]["slug"])
+        try:
+            profile = self.resolve_profile(run["profile"]["id"], run["profile"]["version"])
+            loc = self.resolve_location(run["location"]["slug"])
+        except ServiceError as exc:
+            self.repo.update_run(job_id, {
+                "status": "failed", "validationStatus": "failed",
+                "failed": run.get("total", 0),
+                "errors": [{"code": exc.code, "message": exc.message}],
+                "completedAt": datetime.now(timezone.utc),
+            })
+            return
+        except Exception:
+            self.repo.update_run(job_id, {
+                "status": "failed", "validationStatus": "failed",
+                "failed": run.get("total", 0),
+                "errors": [{"code": "INITIALIZATION_FAILED", "message": "batch initialization failed"}],
+                "completedAt": datetime.now(timezone.utc),
+            })
+            return
         self.repo.update_run(job_id, {"status": "running", "startedAt": datetime.now(timezone.utc)})
         d, end = date.fromisoformat(run["startDate"]), date.fromisoformat(run["endDate"])
         calculated = persisted = failed = 0
