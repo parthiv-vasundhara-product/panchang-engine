@@ -121,6 +121,11 @@ def compute_daily(adapter: AstronomyAdapter, loc: Location, local_date: date) ->
             "atSunrise": _seg(segs[0], tz),
             "intervals": [_seg(s, tz) for s in segs],
         }
+        # Pada is evaluated at the instant a segment was looked up. Only the first segment
+        # is looked up at sunrise; later ones are looked up at their own start (pada is
+        # always 1 there), so labelling them "...AtSunrise" would be wrong. Drop it.
+        for iv in result[kind]["intervals"][1:]:
+            iv.pop("padaAtSunrise", None)
         if kind == "tithi":
             result["paksha"] = paksha(segs[0].number)
 

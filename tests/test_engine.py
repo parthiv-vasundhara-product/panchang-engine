@@ -154,3 +154,16 @@ def test_crossing_raises_on_invalid_bracket(adapter):
         angas._crossing(adapter, "tithi", base, 0.0, (a - 1.0) % 360.0, forward=True)
     with pytest.raises(RuntimeError):      # target still ahead at t0: backward bracket starts before it
         angas._crossing(adapter, "tithi", base, 0.0, (a + 1.0) % 360.0, forward=False)
+
+
+def test_pada_only_labelled_at_sunrise_on_first_nakshatra_interval(adapter):
+    """B1: later intervals were looked up at their own start, so 'padaAtSunrise' was always 1."""
+    from datetime import date
+    from app.domain.daily_panchang import Location, compute_daily
+    # Mumbai 2025-08-16: Krittika then Rohini (Rohini begins after sunrise)
+    r = compute_daily(adapter, Location("m", 19.076, 72.8777, "Asia/Kolkata"), date(2025, 8, 16))
+    ivs = r["nakshatra"]["intervals"]
+    assert len(ivs) >= 2
+    assert "padaAtSunrise" in ivs[0]
+    assert ivs[0]["padaAtSunrise"] == r["nakshatra"]["atSunrise"]["padaAtSunrise"]
+    assert all("padaAtSunrise" not in iv for iv in ivs[1:])
