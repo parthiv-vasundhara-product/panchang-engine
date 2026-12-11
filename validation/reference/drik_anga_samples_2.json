@@ -1,0 +1,431 @@
+{
+ "_meta": {
+  "source": "Drik Panchang day panchang, Mumbai (geoname-id=1275339), drikpanchang.com/panchang/day-panchang.html",
+  "captured": "2026-12-11",
+  "capturedBy": "read from the live site in Claude in Chrome; values transcribed as displayed (first 'upto' time of each anga, i.e. the one in force at sunrise)",
+  "precision": "whole minutes; next-day times carry a date suffix",
+  "note": "Anga end times do not depend on the city, so one city is enough; 21 dates spread over 2025-2030. Used by validation/fit_anga_intervals.py"
+ },
+ "samples": [
+  {
+   "city": "mumbai",
+   "date": "2025-02-10",
+   "tithi": [
+    "Trayodashi",
+    "06:57 PM"
+   ],
+   "nakshatra": [
+    "Punarvasu",
+    "06:01 PM"
+   ],
+   "yoga": [
+    "Priti",
+    "10:27 AM"
+   ],
+   "karana": [
+    "Taitila",
+    "06:57 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2025-05-17",
+   "tithi": [
+    "Panchami",
+    "05:57 AM, May 18"
+   ],
+   "nakshatra": [
+    "Purva Ashadha",
+    "05:44 PM"
+   ],
+   "yoga": [
+    "Sadhya",
+    "07:09 AM"
+   ],
+   "karana": [
+    "Kaulava",
+    "05:39 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2025-09-04",
+   "tithi": [
+    "Dwadashi",
+    "04:08 AM, Sep 05"
+   ],
+   "nakshatra": [
+    "Uttara Ashadha",
+    "11:44 PM"
+   ],
+   "yoga": [
+    "Saubhagya",
+    "03:22 PM"
+   ],
+   "karana": [
+    "Bava",
+    "04:20 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2025-11-23",
+   "tithi": [
+    "Tritiya",
+    "07:24 PM"
+   ],
+   "nakshatra": [
+    "Mula",
+    "07:28 PM"
+   ],
+   "yoga": [
+    "Dhriti",
+    "12:09 PM"
+   ],
+   "karana": [
+    "Garaja",
+    "07:24 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-02-02",
+   "tithi": [
+    "Pratipada",
+    "01:52 AM, Feb 03"
+   ],
+   "nakshatra": [
+    "Ashlesha",
+    "10:47 PM"
+   ],
+   "yoga": [
+    "Ayushmana",
+    "07:21 AM"
+   ],
+   "karana": [
+    "Balava",
+    "02:41 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-04-12",
+   "tithi": [
+    "Dashami",
+    "01:16 AM, Apr 13"
+   ],
+   "nakshatra": [
+    "Shravana",
+    "03:14 PM"
+   ],
+   "yoga": [
+    "Sadhya",
+    "06:16 PM"
+   ],
+   "karana": [
+    "Vanija",
+    "01:02 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-06-21",
+   "tithi": [
+    "Saptami",
+    "03:20 PM"
+   ],
+   "nakshatra": [
+    "Purva Phalguni",
+    "09:31 AM"
+   ],
+   "yoga": [
+    "Siddhi",
+    "11:21 AM"
+   ],
+   "karana": [
+    "Vanija",
+    "03:20 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-08-27",
+   "tithi": [
+    "Chaturdashi",
+    "09:08 AM"
+   ],
+   "nakshatra": [
+    "Dhanishtha",
+    "02:15 AM, Aug 28"
+   ],
+   "yoga": [
+    "Shobhana",
+    "07:56 AM"
+   ],
+   "karana": [
+    "Vanija",
+    "09:08 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-10-30",
+   "tithi": [
+    "Panchami",
+    "07:24 PM"
+   ],
+   "nakshatra": [
+    "Mrigashira",
+    "09:04 AM"
+   ],
+   "yoga": [
+    "Shiva",
+    "08:41 PM"
+   ],
+   "karana": [
+    "Kaulava",
+    "08:45 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2026-12-11",
+   "tithi": [
+    "Dwitiya",
+    "11:22 AM"
+   ],
+   "nakshatra": [
+    "Purva Ashadha",
+    "03:04 AM, Dec 12"
+   ],
+   "yoga": [
+    "Ganda",
+    "10:18 AM"
+   ],
+   "karana": [
+    "Kaulava",
+    "11:22 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2027-01-14",
+   "tithi": [
+    "Shashthi",
+    "01:58 PM"
+   ],
+   "nakshatra": [
+    "Uttara Bhadrapada",
+    "11:18 PM"
+   ],
+   "yoga": [
+    "Parigha",
+    "05:22 PM"
+   ],
+   "karana": [
+    "Taitila",
+    "01:58 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2027-03-15",
+   "tithi": [
+    "Saptami",
+    "10:50 AM"
+   ],
+   "nakshatra": [
+    "Rohini",
+    "09:26 AM"
+   ],
+   "yoga": [
+    "Priti",
+    "02:36 PM"
+   ],
+   "karana": [
+    "Vanija",
+    "10:50 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2027-05-06",
+   "tithi": [
+    "Amavasya",
+    "04:27 PM"
+   ],
+   "nakshatra": [
+    "Bharani",
+    "01:18 AM, May 07"
+   ],
+   "yoga": [
+    "Ayushmana",
+    "11:47 AM"
+   ],
+   "karana": [
+    "Nagava",
+    "04:27 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2027-08-19",
+   "tithi": [
+    "Dwitiya",
+    "05:15 PM"
+   ],
+   "nakshatra": [
+    null,
+    null
+   ],
+   "yoga": [
+    "Sukarma",
+    "02:52 AM, Aug 20"
+   ],
+   "karana": [
+    "Garaja",
+    "05:15 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2027-11-11",
+   "tithi": [
+    "Dwadashi",
+    "10:07 AM"
+   ],
+   "nakshatra": [
+    "Uttara Bhadrapada",
+    "07:01 AM"
+   ],
+   "yoga": [
+    "Vajra",
+    "10:57 PM"
+   ],
+   "karana": [
+    "Balava",
+    "10:07 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2028-03-03",
+   "tithi": [
+    "Saptami",
+    "02:43 AM, Mar 04"
+   ],
+   "nakshatra": [
+    "Krittika",
+    "08:10 PM"
+   ],
+   "yoga": [
+    "Vaidhriti",
+    "09:23 PM"
+   ],
+   "karana": [
+    "Garaja",
+    "02:45 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2028-07-25",
+   "tithi": [
+    "Chaturthi",
+    "07:41 PM"
+   ],
+   "nakshatra": [
+    "Purva Phalguni",
+    "07:19 PM"
+   ],
+   "yoga": [
+    "Variyana",
+    "10:51 AM"
+   ],
+   "karana": [
+    "Vanija",
+    "09:15 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2029-01-09",
+   "tithi": [
+    "Dashami",
+    "02:19 AM, Jan 10"
+   ],
+   "nakshatra": [
+    "Swati",
+    "04:36 PM"
+   ],
+   "yoga": [
+    "Dhriti",
+    "06:57 PM"
+   ],
+   "karana": [
+    "Vanija",
+    "03:08 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2029-06-14",
+   "tithi": [
+    "Dwitiya",
+    "10:02 AM"
+   ],
+   "nakshatra": [
+    "Punarvasu",
+    "04:42 AM, Jun 15"
+   ],
+   "yoga": [
+    "Vriddhi",
+    "05:32 PM"
+   ],
+   "karana": [
+    "Kaulava",
+    "10:02 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2030-04-21",
+   "tithi": [
+    "Chaturthi",
+    "07:02 PM"
+   ],
+   "nakshatra": [
+    "Jyeshtha",
+    "02:56 AM, Apr 22"
+   ],
+   "yoga": [
+    "Variyana",
+    "03:19 PM"
+   ],
+   "karana": [
+    "Bava",
+    "08:33 AM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2030-10-08",
+   "tithi": [
+    "Dwadashi",
+    "03:49 PM"
+   ],
+   "nakshatra": [
+    "Shatabhisha",
+    "01:06 AM, Oct 09"
+   ],
+   "yoga": [
+    "Ganda",
+    "04:36 AM, Oct 09"
+   ],
+   "karana": [
+    "Balava",
+    "03:49 PM"
+   ]
+  }
+ ]
+}
