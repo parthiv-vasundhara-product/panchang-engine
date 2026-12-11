@@ -6,7 +6,7 @@ from datetime import datetime
 
 KINDS = ("tithi", "nakshatra", "yoga", "karana")
 
-ANGa_LIMITS = {
+ANGA_LIMITS = {
     "tithi": (1, 30, 12 * 3600.0, 48 * 3600.0),
     "karana": (1, 60, 6 * 3600.0, 24 * 3600.0),
     "nakshatra": (1, 27, 12 * 3600.0, 48 * 3600.0),
@@ -50,7 +50,7 @@ def check_invariants(result: dict, adapter) -> list[str]:
     # --- every interval: valid, positive length, atSunrise = first interval (seams/overlap: base gate) ------------------------
     for kind in KINDS:
         iv = result[kind]["intervals"]
-        minimum, maximum, min_seconds, max_seconds = ANGa_LIMITS[kind]
+        minimum, maximum, min_seconds, max_seconds = ANGA_LIMITS[kind]
         for index, x in enumerate(iv):
             a, b = _parse_ok(x["startsAtUtc"]), _parse_ok(x["endsAtUtc"])
             if a is None or b is None or not a < b:
