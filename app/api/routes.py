@@ -101,8 +101,8 @@ def daily_rashifal(
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
         svc: PanchangService = Depends(get_service)):
     """Deterministic experimental Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
     try:
@@ -121,8 +121,8 @@ def weekly_rashifal(
         date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
         svc: PanchangService = Depends(get_service)):
     """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
     try:
@@ -142,8 +142,8 @@ def rashifal_transits(
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
         timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (default Ahmedabad)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (default Ahmedabad)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
         svc: PanchangService = Depends(get_service)):
     """Return geocentric sidereal positions (Panchang convention) at local sunrise of the reference location."""
     try:
