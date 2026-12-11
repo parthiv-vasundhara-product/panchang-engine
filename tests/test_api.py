@@ -104,7 +104,7 @@ def test_daily_calculates_then_serves_from_database(client, db):
     assert d["calculation"]["status"] == "quality_gate_passed"
     assert d["calculation"]["referenceValidation"] == "not_verified"
     assert d["calculation"]["traditionalReview"] == "pending"
-    assert d["calculation"]["engineVersion"] == "1.2.0+drik-v1@1"
+    assert d["calculation"]["engineVersion"] == "1.2.1+drik-v1@1"
     assert d["sun"]["sunrise"]["status"] == "available"
     assert {t["type"] for t in d["timings"]} >= {"rahu_kaal", "choghadiya", "hora"}
 
@@ -381,15 +381,15 @@ def test_calculation_records_convention_and_rule_sets(client):
     d = client.get("/v1/panchang", params=HOLI, headers=H).json()["data"]
     c = d["calculation"]
     assert c["convention"] == "drik-v1" and c["conventionVersion"] == "1"
-    assert c["ruleSets"] == {"masa": "masa-v1", "timings": "standard-v4",
+    assert c["ruleSets"] == {"masa": "masa-v2", "timings": "standard-v4",
                              "nakshatraMuhurtas": "nakshatra-muhurta-v1"}
     assert len(c["ephemerisSha256"]) == 64
-    assert c["engineVersion"] == "1.2.0+drik-v1@1"
+    assert c["engineVersion"] == "1.2.1+drik-v1@1"
 
 
 def test_other_convention_has_separate_cache_key(adapter):
     from app.config import cache_version
-    assert cache_version("drik-v1", "1") == "1.2.0+drik-v1@1"
+    assert cache_version("drik-v1", "1") == "1.2.1+drik-v1@1"
     assert cache_version("astronomical", "1") == "1.2.0+astronomical@1"
     with pytest.raises(ValueError):
         cache_version("drik-v1", "")
