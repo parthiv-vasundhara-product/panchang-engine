@@ -44,6 +44,8 @@ def test_tithi_names():
 # ---- ephemeris tests ---------------------------------------------------
 @pytest.fixture(scope="module")
 def adapter():
+    if not HAS_EPH:
+        pytest.skip("de440s.bsp not downloaded")
     from app.astronomy.ephemeris import AstronomyAdapter
     return AstronomyAdapter()
 
