@@ -75,6 +75,11 @@ NOTES = {
     "hi": ("अनुकूल", "मिश्रित", "सावधानी"),
     "gu": ("અનુકૂળ", "મિશ્ર", "સાવચેતી"),
 }
+GENERAL_COPY = {
+    "en": ("Overall, the transit pattern looks comparatively supportive. Keep plans practical and communicate clearly.", "The day may bring a blend of supportive and demanding themes. Take a balanced, measured approach.", "Some themes may require extra patience. Avoid rushed decisions and focus on what you can control."),
+    "hi": ("कुल मिलाकर गोचर अपेक्षाकृत अनुकूल संकेत देता है। योजनाएँ व्यावहारिक रखें और स्पष्ट संवाद करें।", "दिन में अनुकूल और चुनौतीपूर्ण, दोनों तरह के संकेत हो सकते हैं। संतुलित दृष्टिकोण रखें।", "कुछ मामलों में अतिरिक्त धैर्य रखें। जल्दबाज़ी से बचें और अपने नियंत्रण वाली बातों पर ध्यान दें।"),
+    "gu": ("એકંદરે ગ્રહગોચર પ્રમાણમાં અનુકૂળ સંકેત આપે છે. યોજનાઓ વ્યવહારુ રાખો અને સ્પષ્ટ વાતચીત કરો.", "દિવસમાં અનુકૂળ અને પડકારજનક બંને પ્રકારના સંકેતો હોઈ શકે છે. સંતુલિત અભિગમ રાખો.", "કેટલીક બાબતોમાં વધારાની ધીરજ રાખો. ઉતાવળ ટાળો અને તમારા નિયંત્રણમાં હોય તેના પર ધ્યાન આપો."),
+}
 
 
 def rashi_index(value: str) -> int:
@@ -157,7 +162,7 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
         "period": "daily",
         "date": day.isoformat(),
         "language": lang,
-        "reading": CATEGORY_COPY[lang]["career"][_band(overall)],
+        "reading": GENERAL_COPY[lang][_band(overall)],
         "scores": scores,
         "scoreNotes": score_notes,
         "categories": categories,
