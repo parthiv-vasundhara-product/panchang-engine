@@ -154,7 +154,11 @@ def ritu_ayana(adapter: AstronomyAdapter, instant: datetime) -> dict:
 
 def masa_info(adapter: AstronomyAdapter, sunrise: datetime, krishna: bool) -> dict:
     cur = lunar_month_at(adapter, sunrise)
-    if krishna:
+    if krishna and not cur.is_adhika:
+        # In a regular month, Purnimanta Krishna Paksha belongs to the next
+        # Amanta month. An Adhika month is the exception: its Krishna Paksha
+        # retains the Adhika label instead of switching early to the following
+        # Nija month with the same name (e.g. Jyeshtha Adhika, June 2026).
         nxt = lunar_month_at(adapter, cur.ends_at + timedelta(days=1))
         p_name, p_adhika = nxt.name, nxt.is_adhika
     else:
