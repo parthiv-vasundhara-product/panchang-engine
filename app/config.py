@@ -14,13 +14,17 @@ EPHEMERIS_NAME = "JPL DE440s"
 DEFAULT_CONVENTION = "drik-v1"
 
 
-def cache_version(convention: str) -> str:
-    """Value stored as calculation.engineVersion and used in the cache key.  The default convention keeps the
-    plain engine version (existing records stay valid); any other convention gets its own key, so switching
-    PANCHANG_CONVENTION can never serve records calculated under a different one.
-    NOTE: changing any rule set (masa, timings, nakshatra-muhurta) or convention parameter still requires
-    bumping ENGINE_VERSION (or the convention's version in CONVENTION_VERSIONS)."""
-    return ENGINE_VERSION if convention == DEFAULT_CONVENTION else f"{ENGINE_VERSION}+{convention}"
+def cache_version(convention: str, convention_version: str) -> str:
+    """Cache identity includes both the engine and astronomy-convention versions.
+
+    The format intentionally changes existing cache keys once so records created before
+    convention-version tracking cannot be mistaken for records using the current convention.
+    """
+    if not convention or not convention_version:
+        raise ValueError("convention and convention_version are required")
+    return f"{ENGINE_VERSION}+{convention}@{convention_version}"
+
+
 EPHEMERIS_RANGE = (date(1849, 12, 26), date(2150, 1, 22))  # hard limit of de440s.bsp
 
 
