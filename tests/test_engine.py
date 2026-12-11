@@ -154,3 +154,33 @@ def test_crossing_raises_on_invalid_bracket(adapter):
         angas._crossing(adapter, "tithi", base, 0.0, (a - 1.0) % 360.0, forward=True)
     with pytest.raises(RuntimeError):      # target still ahead at t0: backward bracket starts before it
         angas._crossing(adapter, "tithi", base, 0.0, (a + 1.0) % 360.0, forward=False)
+
+
+@needs_eph
+def test_gate_rejects_non_sequential_anga_number(adapter):
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    iv = r["tithi"]["intervals"]
+    if len(iv) < 2:
+        pytest.skip("fixture day has only one tithi interval")
+    iv[1]["number"] = (iv[0]["number"] % 30) + 2
+    if iv[1]["number"] > 30:
+        iv[1]["number"] -= 30
+    assert "TITHI_SEQUENCE_INVALID" in check_daily(r, adapter)
+
+
+@needs_eph
+def test_gate_rejects_implausibly_short_anga(adapter):
+    from datetime import timedelta
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    iv = r["nakshatra"]["intervals"]
+    iv[0]["endsAtUtc"] = (datetime.fromisoformat(iv[0]["startsAtUtc"]) + timedelta(minutes=1)).isoformat()
+    assert "NAKSHATRA_DURATION_IMPLAUSIBLE" in check_daily(r, adapter)
+
+
+@needs_eph
+def test_pada_at_sunrise_is_not_repeated_on_later_segments(adapter):
+    r = _day(adapter)
+    assert "padaAtSunrise" in r["nakshatra"]["atSunrise"]
+    assert all("padaAtSunrise" not in x for x in r["nakshatra"]["intervals"])
