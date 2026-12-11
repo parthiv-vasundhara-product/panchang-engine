@@ -6,6 +6,13 @@ from datetime import datetime
 
 KINDS = ("tithi", "nakshatra", "yoga", "karana")
 
+ANGa_LIMITS = {
+    "tithi": (1, 30, 12 * 3600.0, 48 * 3600.0),
+    "karana": (1, 60, 6 * 3600.0, 24 * 3600.0),
+    "nakshatra": (1, 27, 12 * 3600.0, 48 * 3600.0),
+    "yoga": (1, 27, 12 * 3600.0, 48 * 3600.0),
+}
+
 
 def _p(s: str) -> datetime:
     return datetime.fromisoformat(s)
@@ -43,11 +50,21 @@ def check_invariants(result: dict, adapter) -> list[str]:
     # --- every interval: valid, positive length, atSunrise = first interval (seams/overlap: base gate) ------------------------
     for kind in KINDS:
         iv = result[kind]["intervals"]
-        for x in iv:
+        minimum, maximum, min_seconds, max_seconds = ANGa_LIMITS[kind]
+        for index, x in enumerate(iv):
             a, b = _parse_ok(x["startsAtUtc"]), _parse_ok(x["endsAtUtc"])
             if a is None or b is None or not a < b:
                 problems.append(f"{kind.upper()}_INTERVAL_INVALID")
                 break
+            if not minimum <= x.get("number", -1) <= maximum:
+                problems.append(f"{kind.upper()}_NUMBER_OUT_OF_RANGE")
+            duration = (b - a).total_seconds()
+            if not min_seconds <= duration <= max_seconds:
+                problems.append(f"{kind.upper()}_DURATION_IMPLAUSIBLE")
+            if index:
+                expected_number = (iv[index - 1]["number"] % maximum) + 1
+                if x.get("number") != expected_number:
+                    problems.append(f"{kind.upper()}_SEQUENCE_INVALID")
         head = result[kind]["atSunrise"]
         if (head["number"], head["startsAtUtc"], head["endsAtUtc"]) != (
                 iv[0]["number"], iv[0]["startsAtUtc"], iv[0]["endsAtUtc"]):
