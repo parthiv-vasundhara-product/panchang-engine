@@ -162,7 +162,7 @@ The Paksha comes from the Tithi at sunrise.
 ### 6.2 Amanta vs Purnimanta
 
 - **Amanta:** the month as computed above.
-- **Purnimanta:** Shukla paksha uses the same month; **Krishna paksha uses the next Amanta month** (the engine computes the following month and takes its name and Adhika flag).
+- **Purnimanta:** Shukla paksha uses the same Amanta month. In a regular month, Krishna paksha uses the next Amanta month. **Exception:** Krishna paksha within an Adhika Amanta month retains that Adhika month label; it must not switch early to the following Nija month with the same name. Regression coverage includes Adhika Jyeshtha on 2026-06-14 (Drik Gujarati Panchang, New Delhi).
 
 Both are always returned; the profile decides which is primary.
 
