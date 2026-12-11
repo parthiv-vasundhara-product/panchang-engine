@@ -55,6 +55,7 @@ def create_app(settings: Settings | None = None, db=None, adapter=None) -> FastA
                      "(defaults to today).\n\nAll `/v1/*` calls need the `X-Internal-Token` header: click **Authorize**. "
                      "Beta: calculated times may differ by a few minutes from other almanacs."),
         openapi_tags=[{"name": "Panchang", "description": "Daily Panchang by city or coordinates"},
+                      {"name": "Rashifal", "description": "Experimental daily Moon-sign Gochar readings and graha transits"},
                       {"name": "Reference", "description": "Cities, profiles, self test"},
                       {"name": "Batch", "description": "Precalculate a date range for a city"},
                       {"name": "Health", "description": "Public liveness and readiness"}])
