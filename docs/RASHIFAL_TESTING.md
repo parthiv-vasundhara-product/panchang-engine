@@ -44,7 +44,7 @@ horoscope APIs are deliberately omitted: they are not calculated by this engine.
 
 ## Validation before production
 
-1. Run `python -m pytest -q tests/test_rashifal_rules.py`.
+1. Run `python -m pytest -q tests/test_rashifal_rules.py tests/test_rashifal_api.py`.
 2. Run the complete existing test suite and Panchang Drik comparison suite.
 3. Compare nine graha sidereal longitudes with a trusted reference at fixed UTC
    instants, including dates near sign ingresses and retrograde stations.
