@@ -73,12 +73,14 @@ def find_ingresses(adapter, start: datetime, end: datetime) -> list:
     duration = end - start
     steps = max(1, math.ceil(duration.total_seconds() / INGRESS_SAMPLE_INTERVAL.total_seconds()))
     sample_times = [start + duration * i / steps for i in range(steps + 1)]
+    # One vector ephemeris query per sample, rather than nine independent queries.
+    samples = [adapter.sidereal_graha_longitudes(instant) for instant in sample_times]
     events = []
     for graha in GRAHAS:
         previous_time = sample_times[0]
-        previous_sign = sign_index(adapter.sidereal_graha_longitude(graha, previous_time))
-        for current_time in sample_times[1:]:
-            current_sign = sign_index(adapter.sidereal_graha_longitude(graha, current_time))
+        previous_sign = sign_index(samples[0][graha])
+        for sample_index, current_time in enumerate(sample_times[1:], start=1):
+            current_sign = sign_index(samples[sample_index][graha])
             if current_sign != previous_sign:
                 at = _bisect_ingress(adapter, graha, previous_time, current_time, previous_sign)
                 # The window is half-open: an ingress exactly at the next sunrise belongs to the next day.
