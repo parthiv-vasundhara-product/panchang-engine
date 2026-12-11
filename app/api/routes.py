@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+import hmac
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from bson import ObjectId
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from fastapi.security import APIKeyHeader
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+
+from ..config import ENGINE_NAME, ENGINE_VERSION, EPHEMERIS_NAME
+from ..services.panchang_service import PanchangService, ServiceError
+from .schemas import RunRequest
+
+
+def encode(obj):
+    """JSON-encode a MongoDB document (ObjectId -> 24-char hex string, datetimes -> ISO)."""
+    return jsonable_encoder(obj, custom_encoder={ObjectId: str})
+
+
+def get_service(request: Request) -> PanchangService:
+    return request.app.state.service
+
+
+token_header = APIKeyHeader(name="X-Internal-Token", auto_error=False, description="Shared secret (INTERNAL_API_TOKEN)")
+
+
+def require_token(request: Request, x_internal_token: str | None = Depends(token_header)) -> None:
+    settings = request.app.state.settings
+    if settings.allow_no_auth:
+        return
+    expected = settings.internal_token or ""
+    if not expected or not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
+        raise ServiceError("UNAUTHORIZED", "missing or invalid internal token", 401)
+
+
+ERRORS = {
+    401: {"description": "`UNAUTHORIZED`: missing or invalid X-Internal-Token"},
+    404: {"description": "`UNKNOWN_LOCATION` / `UNKNOWN_PROFILE` / `UNKNOWN_JOB`"},
+    422: {"description": "`INVALID_REQUEST` (bad or conflicting parameters) / `CALCULATION_QUALITY_GATE_FAILED`"},
+}
+public = APIRouter(tags=["Health"])
+internal = APIRouter(prefix="/v1", dependencies=[Depends(require_token)], responses=ERRORS)
+
+
+@public.get("/health", summary="Liveness")
+def health():
+    return {"status": "ok"}
+
+
+@public.get("/ready", summary="Readiness (MongoDB and ephemeris)")
+def ready(request: Request):
+    problems = []
+    try:
+        request.app.state.service.repo.db.command("ping")
+    except Exception:
+        problems.append("mongodb")
+    if request.app.state.service.adapter is None:
+        problems.append("ephemeris")
+    if problems:
+        return JSONResponse({"status": "not_ready", "failing": problems}, status_code=503)
+    return {"status": "ready", "engine": ENGINE_NAME, "engineVersion": ENGINE_VERSION,
+            "ephemeris": EPHEMERIS_NAME}
+
+
+@internal.get("/selftest", tags=["Reference"], summary="Known-answer self test")
+def selftest(svc: PanchangService = Depends(get_service)):
+    r = svc.self_test()
+    return JSONResponse(r, status_code=200 if r["passed"] else 500)
+
+
+@internal.get("/profiles", tags=["Reference"], summary="List calculation profiles")
+def profiles(svc: PanchangService = Depends(get_service)):
+    return [p.snapshot() for p in svc.registry.all()]
+
+
+@internal.get("/cities", tags=["Reference"], summary="Search cities by name prefix")
+def cities(search: str | None = Query(default=None, max_length=60, description="Name prefix, e.g. `raj`"),
+           limit: int = Query(default=20, ge=1, le=50, description="Maximum results"),
+           svc: PanchangService = Depends(get_service)):
+    """Prefix search over all stored places, most populous first."""
+    docs = svc.repo.search_locations(search, limit)
+    return [{"id": str(d["_id"]), "name": d["name"], "slug": d["slug"], "state": d.get("state"),
+             "district": d.get("district"), "population": d.get("population"),
+             "geonameId": d.get("geonameId"),
+             "latitude": d["latitude"], "longitude": d["longitude"], "timezone": d["timezone"]}
+            for d in docs]
+
+
+@internal.get("/panchang", tags=["Panchang"], summary="Panchang for a day, by city or by coordinates",
+              responses={400: {"description": "`DATE_OUT_OF_SUPPORTED_RANGE` / `INVALID_TIMEZONE`"}})
+def panchang(date_: date | None = Query(default=None, alias="date",
+                                         description="`YYYY-MM-DD`. Optional: defaults to today in the location's time zone"),
+             city: str | None = Query(default=None, min_length=1, max_length=80, examples=["surat"],
+                                      description="City name, slug, GeoNames id or id. Use this OR lat+lon"),
+             state: str | None = Query(default=None, min_length=1, max_length=60, examples=["Rajasthan"],
+                                       description="With `city`: pick the place in this state (for same-named cities)"),
+             lat: float | None = Query(default=None, ge=-90, le=90, examples=[23.0225],
+                                       description="Latitude. Use with `lon` instead of `city`"),
+             lon: float | None = Query(default=None, ge=-180, le=180, examples=[72.5714],
+                                       description="Longitude. Use with `lat` instead of `city`"),
+             tz: str = Query(default="Asia/Kolkata", max_length=64,
+                             description="IANA time zone. Only used with lat+lon"),
+             elevation: float = Query(default=0.0, ge=-500, le=9000,
+                                      description="Metres above sea level. Only used with lat+lon"),
+             profile: str = Query(default="gujarati", max_length=40,
+                                  description="Calculation profile: `gujarati` or `north_indian`"),
+             refresh: bool = Query(default=False, description="City form only: recalculate and overwrite the stored record"),
+             svc: PanchangService = Depends(get_service)):
+    """Panchang for one day, by city name or by coordinates.
+
+    city  = name, slug, GeoNames id or id (optionally with `state` to pick between same-named places):
+            stored result is returned if present, else calculated and stored (source "cache" / "calculated").
+    lat+lon = calculated for exactly that point, not stored (source "calculated-not-stored");
+            `tz` (IANA, default Asia/Kolkata) and `elevation` (metres) apply to this form only.
+    `date` defaults to today in the location's time zone.
+
+    Response: `source` is `cache`, `calculated` or `calculated-not-stored`; `data` holds `location`, `calendar`
+    (vara, paksha, tithi, nakshatra, yoga, karana, masa, samvat, season), `sun`, `moon` and `timings`
+    (Rahu, Yamaganda, Gulika, Abhijit, Brahma, Dur Muhurta, Choghadiya, Hora, Varjyam, Amrit Kaal)."""
+    by_coords = lat is not None or lon is not None
+    if by_coords and (lat is None or lon is None):
+        raise ServiceError("INVALID_REQUEST", "lat and lon must be given together", 422)
+    if by_coords == (city is not None):
+        raise ServiceError("INVALID_REQUEST", "give either city or lat+lon", 422)
+    if by_coords:
+        loc = svc.adhoc_location(lat, lon, tz, elevation)
+        day = date_ or datetime.now(ZoneInfo(tz)).date()
+        svc.check_date(day)
+        doc = svc.calculate_document(loc, day, svc.resolve_profile(profile))
+        return encode({"source": "calculated-not-stored", "data": doc})
+    if date_ is None:
+        date_ = datetime.now(ZoneInfo(svc.resolve_location(city, state)["timezone"])).date()
+    doc, source = svc.get_or_calculate(city, date_, profile, refresh=refresh, state=state)
+    return encode({"source": source, "data": doc})
+
+
+@internal.get("/panchang/month", tags=["Panchang"], summary="Calendar view of one month (compact, stored days)")
+def panchang_month(tasks: BackgroundTasks,
+                   year: int = Query(ge=1900, le=2200, examples=[2026], description="Year"),
+                   month: int = Query(ge=1, le=12, examples=[12], description="Month number"),
+                   city: str = Query(min_length=1, max_length=80, examples=["surat"],
+                                     description="City name, slug, GeoNames id or id"),
+                   state: str | None = Query(default=None, min_length=1, max_length=60,
+                                             description="Pick the place in this state (same-named cities)"),
+                   profile: str = Query(default="gujarati", max_length=40, description="Calculation profile"),
+                   fill: bool = Query(default=True, description="Queue a background calculation for missing days"),
+                   svc: PanchangService = Depends(get_service)):
+    """One entry per day with Tithi, Nakshatra, Yoga, Karana (at sunrise), sunrise, sunset and markers
+    (`ekadashi`, `purnima`, `amavasya`, taken from the Tithi at sunrise).
+
+    This call **never calculates in the request**: it returns the days already stored. If some are missing,
+    `complete` is false, `missing` lists them and (with `fill=true`) a background run is queued: poll
+    `statusUrl` or ask again in a minute. Pre-fill popular cities with `scripts/precompute.py` so users never wait.
+    Full detail for one day: `GET /v1/panchang`."""
+    loc, prof, first, last, days, missing = svc.month_view(city, year, month, profile, state)
+    job_id = None
+    if missing and fill:
+        job_id, created = svc.fill_month(loc, prof, first, last)
+        if created:
+            tasks.add_task(svc.execute_run, job_id)
+    return encode({
+        "location": {"id": loc["_id"], "slug": loc["slug"], "name": loc["name"], "state": loc.get("state"),
+                     "timezone": loc["timezone"]},
+        "year": year, "month": month, "profile": {"id": prof.id, "version": prof.version},
+        "complete": not missing, "missing": missing,
+        "fillJobId": job_id, "statusUrl": f"/v1/runs/{job_id}" if job_id else None,
+        "days": days})
+
+
+@internal.post("/runs", status_code=202, tags=["Batch"], summary="Start a batch calculation for a date range")
+def create_run(body: RunRequest, tasks: BackgroundTasks,
+               svc: PanchangService = Depends(get_service)):
+    job_id = svc.create_run(body.city, body.profile, body.startDate, body.endDate)
+    tasks.add_task(svc.execute_run, job_id)
+    return {"jobId": job_id, "status": "queued", "statusUrl": f"/v1/runs/{job_id}"}
+
+
+@internal.get("/runs/{job_id}", tags=["Batch"], summary="Batch run progress")
+def get_run(job_id: str, svc: PanchangService = Depends(get_service)):
+    run = svc.repo.get_run(job_id)
+    if run is None:
+        raise ServiceError("UNKNOWN_JOB", "no such job", 404)
+    return encode(run)

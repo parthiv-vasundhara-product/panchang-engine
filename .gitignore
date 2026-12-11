@@ -1,0 +1,9 @@
+.venv/
+tools/ref-venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+data/*.bsp
+validation/run.log
+data/geonames/

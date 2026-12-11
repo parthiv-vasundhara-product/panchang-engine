@@ -1,0 +1,18 @@
+[profile]
+id = "gujarati"
+version = "1.0.0"
+display_name = "Gujarati"
+
+[astronomy]
+calculation_system = "drik"
+ayanamsha = "lahiri"
+ayanamsha_mode = "sidereal"
+
+[calendar]
+primary_month_system = "amanta"
+secondary_month_system = "purnimanta"
+day_assignment = "local_sunrise"
+samvat_primary = "vikram_kartikadi"
+
+[location]
+timezone_source = "iana"

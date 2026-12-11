@@ -1,0 +1,9 @@
+skyfield==1.55
+jplephem==2.24
+sgp4==2.27
+numpy==2.5.5
+tzdata==2026.6
+fastapi==0.165.2
+pydantic==2.14.4
+uvicorn==0.56.0
+pymongo==4.20.2

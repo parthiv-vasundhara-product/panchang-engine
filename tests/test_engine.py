@@ -1,0 +1,93 @@
+"""Run: .venv\\Scripts\\python -m pytest -q   (from panchang-engine/)"""
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.astronomy.ayanamsha import lahiri_mean_ayanamsha_deg
+from app.domain.angas import karana_name, tithi_name
+
+IST = ZoneInfo("Asia/Kolkata")
+HAS_EPH = (Path(__file__).resolve().parents[1] / "data" / "de440s.bsp").exists()
+needs_eph = pytest.mark.skipif(not HAS_EPH, reason="de440s.bsp not downloaded")
+
+
+# ---- no-ephemeris tests ------------------------------------------------
+def test_lahiri_at_j2000():
+    # Mean Lahiri ~23.857 deg at J2000 (true ~23.853 = 23deg51'11")
+    assert lahiri_mean_ayanamsha_deg(2451545.0) == pytest.approx(23.857, abs=0.002)
+
+
+def test_lahiri_2024():
+    assert lahiri_mean_ayanamsha_deg(2460311.0) == pytest.approx(24.19, abs=0.01)
+
+
+def test_karana_sequence():
+    assert karana_name(0) == "Kimstughna"
+    assert [karana_name(i) for i in range(1, 8)] == [
+        "Bava", "Balava", "Kaulava", "Taitila", "Gara", "Vanija", "Vishti"]
+    assert karana_name(8) == "Bava"
+    assert [karana_name(i) for i in (57, 58, 59)] == ["Shakuni", "Chatushpada", "Naga"]
+
+
+def test_tithi_names():
+    assert tithi_name(1) == "Pratipada"
+    assert tithi_name(15) == "Purnima"
+    assert tithi_name(16) == "Pratipada"
+    assert tithi_name(30) == "Amavasya"
+
+
+# ---- ephemeris tests ---------------------------------------------------
+@pytest.fixture(scope="module")
+def adapter():
+    from app.astronomy.ephemeris import AstronomyAdapter
+    return AstronomyAdapter()
+
+
+@needs_eph
+def test_sun_tropical_longitude_j2000(adapter):
+    t = adapter.make_time(datetime(2000, 1, 1, 12, 0, tzinfo=timezone.utc))
+    lon = adapter._tropical_true_lon_deg(adapter._sun, t)
+    assert float(lon) == pytest.approx(280.37, abs=0.05)
+
+
+@needs_eph
+def test_boundary_residual(adapter):
+    from app.domain.angas import KINDS, _angle, _signed_diff, segment_at
+    inst = datetime(2025, 3, 14, 0, 0, tzinfo=timezone.utc)
+    for kind in KINDS:
+        seg = segment_at(adapter, kind, inst)
+        width = KINDS[kind][0]
+        assert seg.starts_at <= inst < seg.ends_at
+        end_target = ((seg.index + 1) * width) % 360.0
+        a = _angle(adapter, kind, seg.ends_at, 0.0)
+        assert abs(float(_signed_diff(a, end_target))) < 1e-4  # deg
+
+
+@needs_eph
+def test_holi_2025_purnima_delhi(adapter):
+    # Published Drik Panchang (Delhi): Purnima Mar 13 ~10:35 -> Mar 14 ~12:23 IST
+    from app.domain.angas import segment_at
+    seg = segment_at(adapter, "tithi", datetime(2025, 3, 14, 6, 0, tzinfo=IST))
+    assert seg.name == "Purnima"
+    assert abs(seg.starts_at.astimezone(IST) - datetime(2025, 3, 13, 10, 35, tzinfo=IST)) < timedelta(minutes=3)
+    assert abs(seg.ends_at.astimezone(IST) - datetime(2025, 3, 14, 12, 23, tzinfo=IST)) < timedelta(minutes=3)
+
+
+@needs_eph
+def test_daily_ahmedabad(adapter):
+    from app.domain.daily_panchang import Location, compute_daily
+    r = compute_daily(adapter, Location("a", 23.0225, 72.5714, "Asia/Kolkata"), date(2025, 3, 14))
+    assert r["sun"]["sunrise"]["status"] == "available"
+    assert r["vara"]["name"] == "Friday"
+    assert r["tithi"]["atSunrise"]["name"] == "Purnima"
+
+
+def test_lahiri_epoch_jd_is_1956_03_21():
+    from datetime import datetime, timedelta
+    from app.astronomy.ayanamsha import LAHIRI_EPOCH_JD_TT
+    assert datetime(2000, 1, 1, 12) + timedelta(days=LAHIRI_EPOCH_JD_TT - 2451545.0) == datetime(1956, 3, 21)

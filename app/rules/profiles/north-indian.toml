@@ -1,0 +1,18 @@
+[profile]
+id = "north_indian"
+version = "1.0.0"
+display_name = "North Indian"
+
+[astronomy]
+calculation_system = "drik"
+ayanamsha = "lahiri"
+ayanamsha_mode = "sidereal"
+
+[calendar]
+primary_month_system = "purnimanta"
+secondary_month_system = "amanta"
+day_assignment = "local_sunrise"
+samvat_primary = "vikram_chaitradi"
+
+[location]
+timezone_source = "iana"

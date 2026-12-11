@@ -1,0 +1,54 @@
+﻿
+=== Drik Panchang (11 city-days, 2025-2030, 6 cities)
+   
+   sunrise/sunset     n=22  mean=   +5.4s  min=   -31s  max=   +34s
+   moonrise/moonset   n=19  mean=   +2.6s  min=   -22s  max=   +28s
+   tithi/karana end   n=22  mean=  +27.2s  min=    +2s  max=   +56s
+   yoga end           n=11  mean=  +23.8s  min=    -1s  max=   +63s
+   nakshatra end      n=10  mean=  +23.7s  min=    -1s  max=   +52s
+   
+   flags: []
+
+=== Prokerala: names, months, samvat, ritu, anga end times (22 days)
+   2027-12-12 Sun  ALL OK
+   
+   convention drik-v1: 422 checks OK, 0 BAD over 22 days
+
+=== Prokerala: Rahu/Yama/Gulika/Abhijit/Brahma/Choghadiya (22 days)
+   
+   TEST A (rules, Prokerala's own sunrise/sunset): 168 OK, 0 BAD
+   
+   
+   TEST B (engine end to end; engine start minus Prokerala start, s):
+     rahu_kaal        n=21 mean=+27 min=-172 max=+235
+     yamaganda        n=21 mean=-29 min=-232 max=+184
+     gulika_kaal      n=21 mean=-12 min=-210 max=+155
+     abhijit_muhurta  n=18 mean=+7 min=-22 max=+43
+     brahma_muhurta   n=21 mean=-215 min=-288 max=-116
+
+=== Prokerala: Hora + Dur Muhurta
+   HORA: 126 checks OK, 0 BAD
+   
+   DUR MUHURTA: 55 checks OK, 0 BAD
+
+=== timeanddate: moon phases + Ahmedabad moonrise (astronomical mode)
+   ..                                                                       [100%]
+   2 passed in 10.64s
+
+=== Internal consistency + NOAA sunrise (every 3rd day 2025-2027)
+   360 days done, 798s
+   DONE 365 days, issues on 0, max |sunrise diff| 4s, max |sunset diff| 4s
+
+=== Unit/API tests
+   .............................................                            [100%]
+   45 passed in 144.19s (0:02:24)
+
+
+SUMMARY
+  PASS     26s  Drik Panchang (11 city-days, 2025-2030, 6 cities)
+  PASS     49s  Prokerala: names, months, samvat, ritu, anga end times (22 days)
+  PASS     46s  Prokerala: Rahu/Yama/Gulika/Abhijit/Brahma/Choghadiya (22 days)
+  PASS      1s  Prokerala: Hora + Dur Muhurta
+  PASS     12s  timeanddate: moon phases + Ahmedabad moonrise (astronomical mode)
+  PASS    811s  Internal consistency + NOAA sunrise (every 3rd day 2025-2027)
+  PASS    145s  Unit/API tests

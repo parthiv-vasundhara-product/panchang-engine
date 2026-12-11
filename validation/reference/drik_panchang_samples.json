@@ -1,0 +1,283 @@
+{
+ "_meta": {
+  "source": "Drik Panchang day panchang pages (drikpanchang.com/panchang/day-panchang.html?geoname-id=<id>&date=dd/mm/yyyy)",
+  "captured": "2026-12-09",
+  "capturedBy": "read from the live site in the built-in browser; values transcribed as displayed",
+  "precision": "times are shown to the minute only; 'next day' times carry a date suffix, e.g. '12:17 AM, Aug 17'",
+  "convention": "Drik lists moonrise/moonset for the sunrise-to-next-sunrise Panchang day ('No Moonset' means none in that window)",
+  "caveat": "Reference only; Drik is a trusted but not infallible source. Its city coordinates may differ slightly from ours.",
+  "dropped": "varanasi 2025-06-27 (geoname id 1273294 returned Delhi, not Varanasi)",
+  "note2": "Two 2030 pages added; Drik then began returning 403/empty pages, so collection stopped (no workaround attempted).",
+  "lahiriAyanamsha": {
+   "2025-03-14": 24.215826,
+   "2030-06-17": 24.289306,
+   "2030-11-02": 24.294587
+  }
+ },
+ "samples": [
+  {
+   "city": "ahmedabad",
+   "date": "2025-03-14",
+   "sunrise": "06:49 AM",
+   "sunset": "06:48 PM",
+   "moonrise": "07:02 PM",
+   "moonset": "No Moonset",
+   "tithi": [
+    "Purnima",
+    "12:23 PM"
+   ],
+   "karana": [
+    "Bava",
+    "12:23 PM"
+   ],
+   "yoga": [
+    "Shula",
+    "01:24 PM"
+   ],
+   "nakshatra": [
+    "Uttara Phalguni",
+    null
+   ]
+  },
+  {
+   "city": "ahmedabad",
+   "date": "2025-10-21",
+   "sunrise": "06:39 AM",
+   "sunset": "06:09 PM",
+   "moonrise": "No Moonrise",
+   "moonset": "05:51 PM",
+   "tithi": [
+    "Amavasya",
+    "05:54 PM"
+   ],
+   "karana": [
+    "Nagava",
+    "05:54 PM"
+   ],
+   "yoga": [
+    "Vishkambha",
+    "03:17 AM, Oct 22"
+   ],
+   "nakshatra": [
+    "Chitra",
+    "10:59 PM"
+   ]
+  },
+  {
+   "city": "mumbai",
+   "date": "2025-08-16",
+   "sunrise": "06:20 AM",
+   "sunset": "07:05 PM",
+   "moonrise": "12:17 AM, Aug 17",
+   "moonset": "12:54 PM",
+   "tithi": [
+    "Ashtami",
+    "09:34 PM"
+   ],
+   "karana": [
+    "Balava",
+    "10:41 AM"
+   ],
+   "yoga": [
+    "Vriddhi",
+    "07:21 AM"
+   ],
+   "nakshatra": [
+    "Krittika",
+    "04:38 AM, Aug 17"
+   ]
+  },
+  {
+   "city": "delhi",
+   "date": "2026-03-03",
+   "sunrise": "06:44 AM",
+   "sunset": "06:22 PM",
+   "moonrise": "06:26 PM",
+   "moonset": "No Moonset",
+   "tithi": [
+    "Purnima",
+    "05:07 PM"
+   ],
+   "karana": [
+    "Bava",
+    "05:07 PM"
+   ],
+   "yoga": [
+    "Sukarma",
+    "10:25 AM"
+   ],
+   "nakshatra": [
+    "Magha",
+    "07:31 AM"
+   ]
+  },
+  {
+   "city": "kolkata",
+   "date": "2026-02-15",
+   "sunrise": "06:09 AM",
+   "sunset": "05:33 PM",
+   "moonrise": "05:22 AM, Feb 16",
+   "moonset": "03:30 PM",
+   "tithi": [
+    "Trayodashi",
+    "05:04 PM"
+   ],
+   "karana": [
+    "Vanija",
+    "05:04 PM"
+   ],
+   "yoga": [
+    "Vyatipata",
+    "02:47 AM, Feb 16"
+   ],
+   "nakshatra": [
+    "Uttara Ashadha",
+    "07:48 PM"
+   ]
+  },
+  {
+   "city": "chennai",
+   "date": "2026-12-09",
+   "sunrise": "06:20 AM",
+   "sunset": "05:43 PM",
+   "moonrise": "06:31 AM",
+   "moonset": "05:51 PM",
+   "tithi": [
+    "Amavasya",
+    "06:21 AM"
+   ],
+   "karana": [
+    "Nagava",
+    "06:21 AM"
+   ],
+   "yoga": [
+    "Dhriti",
+    "08:40 AM"
+   ],
+   "nakshatra": [
+    "Jyeshtha",
+    "09:00 PM"
+   ]
+  },
+  {
+   "city": "bengaluru",
+   "date": "2025-04-12",
+   "sunrise": "06:09 AM",
+   "sunset": "06:32 PM",
+   "moonrise": "06:09 PM",
+   "moonset": "06:03 AM, Apr 13",
+   "tithi": [
+    "Purnima",
+    "05:51 AM, Apr 13"
+   ],
+   "karana": [
+    "Vishti",
+    "04:35 PM"
+   ],
+   "yoga": [
+    "Vyaghata",
+    "08:41 PM"
+   ],
+   "nakshatra": [
+    "Hasta",
+    "06:08 PM"
+   ]
+  },
+  {
+   "city": "guwahati",
+   "date": "2025-10-10",
+   "sunrise": "05:19 AM",
+   "sunset": "05:00 PM",
+   "moonrise": "07:24 PM",
+   "moonset": "08:35 AM",
+   "tithi": [
+    "Chaturthi",
+    "07:38 PM"
+   ],
+   "karana": [
+    "Bava",
+    "09:14 AM"
+   ],
+   "yoga": [
+    "Siddhi",
+    "05:41 PM"
+   ],
+   "nakshatra": [
+    "Krittika",
+    "05:31 PM"
+   ]
+  },
+  {
+   "city": "delhi",
+   "date": "2025-01-14",
+   "sunrise": "07:15 AM",
+   "sunset": "05:46 PM",
+   "moonrise": "06:14 PM",
+   "moonset": "07:37 AM",
+   "tithi": [
+    "Pratipada",
+    "03:21 AM, Jan 15"
+   ],
+   "karana": [
+    "Balava",
+    "03:34 PM"
+   ],
+   "yoga": [
+    "Vishkambha",
+    "02:59 AM, Jan 15"
+   ],
+   "nakshatra": [
+    "Punarvasu",
+    "10:17 AM"
+   ]
+  },
+  {
+   "city": "ahmedabad",
+   "date": "2030-06-17",
+   "sunrise": "05:54 AM",
+   "sunset": "07:27 PM",
+   "moonrise": "09:09 PM",
+   "moonset": "07:18 AM",
+   "tithi": [
+    "Dwitiya",
+    "05:27 PM"
+   ],
+   "karana": [
+    "Taitila",
+    "07:00 AM"
+   ],
+   "yoga": [
+    "Brahma",
+    "01:27 AM, Jun 18"
+   ],
+   "nakshatra": [
+    "Purva Ashadha",
+    "06:25 PM"
+   ]
+  },
+  {
+   "city": "ahmedabad",
+   "date": "2030-11-02",
+   "sunrise": "06:45 AM",
+   "sunset": "06:01 PM",
+   "moonrise": "12:57 PM",
+   "moonset": "12:27 AM, Nov 03",
+   "tithi": [
+    "Ashtami",
+    "04:47 AM, Nov 03"
+   ],
+   "karana": [
+    "Vishti",
+    "05:25 PM"
+   ],
+   "yoga": [
+    "Shula",
+    "02:46 PM"
+   ],
+   "nakshatra": [
+    "Uttara Ashadha",
+    "07:19 AM"
+   ]
+  }
+ ]
+}
