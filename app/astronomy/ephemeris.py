@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -183,7 +183,7 @@ class AstronomyAdapter:
             result["ketu"] = (rahu + 180.0) % 360.0
             return result
 
-        before = calculate(instant - __import__("datetime").timedelta(hours=12))
+        before = calculate(instant - timedelta(hours=12))
         current = calculate(instant)
         after = calculate(instant + __import__("datetime").timedelta(hours=12))
         positions = {}
