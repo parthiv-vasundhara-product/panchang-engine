@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from ..config import ENGINE_NAME, ENGINE_VERSION, EPHEMERIS_NAME
 from ..services.panchang_service import PanchangService, ServiceError
+from ..rashifal.engine import generate_daily_rashifal, generate_transits
 from .schemas import RunRequest
 
 
@@ -87,6 +88,39 @@ def cities(search: str | None = Query(default=None, max_length=60, description="
              "geonameId": d.get("geonameId"),
              "latitude": d["latitude"], "longitude": d["longitude"], "timezone": d["timezone"]}
             for d in docs]
+
+
+@internal.get("/rashifal/daily", tags=["Rashifal"], summary="Experimental daily Moon-sign Rashifal")
+def daily_rashifal(
+        rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
+        date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        svc: PanchangService = Depends(get_service)):
+    """Generate a deterministic experimental Gochar reading for a Moon sign."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        svc.check_date(day)
+        return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
+
+
+@internal.get("/rashifal/transits", tags=["Rashifal"], summary="Nine sidereal graha positions for a date")
+def rashifal_transits(
+        date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
+        lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
+        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        svc: PanchangService = Depends(get_service)):
+    """Return geocentric Lahiri sidereal positions at 12:00 local time."""
+    try:
+        zone = ZoneInfo(timezone)
+        day = date_ or datetime.now(zone).date()
+        svc.check_date(day)
+        return generate_transits(svc.adapter, day, timezone, lang)
+    except (ValueError, KeyError) as exc:
+        raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
 
 @internal.get("/panchang", tags=["Panchang"], summary="Panchang for a day, by city or by coordinates",
