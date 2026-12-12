@@ -38,7 +38,7 @@ def _first(events, kind):
     return None
 
 
-def _seg(s: Segment, tz: ZoneInfo) -> dict:
+def _seg(s: Segment, tz: ZoneInfo, include_pada: bool = False) -> dict:
     d = {
         "number": s.number, "name": s.name,
         "startsAtUtc": s.starts_at.isoformat(),
@@ -46,7 +46,7 @@ def _seg(s: Segment, tz: ZoneInfo) -> dict:
         "startsAtLocal": s.starts_at.astimezone(tz).isoformat(),
         "endsAtLocal": s.ends_at.astimezone(tz).isoformat(),
     }
-    if s.pada is not None:
+    if include_pada and s.pada is not None:
         d["padaAtSunrise"] = s.pada
     return d
 
@@ -118,8 +118,8 @@ def compute_daily(adapter: AstronomyAdapter, loc: Location, local_date: date) ->
     for kind in ("tithi", "nakshatra", "yoga", "karana"):
         segs = segments_between(adapter, kind, sunrise, next_sunrise)
         result[kind] = {
-            "atSunrise": _seg(segs[0], tz),
-            "intervals": [_seg(s, tz) for s in segs],
+            "atSunrise": _seg(segs[0], tz, include_pada=(kind == "nakshatra")),
+            "intervals": [_seg(s, tz, include_pada=(kind == "nakshatra" and i == 0)) for i, s in enumerate(segs)],
         }
         # Pada is evaluated at the instant a segment was looked up. Only the first segment
         # is looked up at sunrise; later ones are looked up at their own start (pada is

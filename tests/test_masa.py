@@ -13,6 +13,7 @@ from app.astronomy.ephemeris import AstronomyAdapter
 from app.domain.daily_panchang import Location, compute_daily
 
 LOC = Location("ahmedabad", 23.0225, 72.5714, "Asia/Kolkata")
+DELHI = Location("delhi", 28.6139, 77.2090, "Asia/Kolkata")
 
 
 @pytest.fixture(scope="module")
@@ -64,6 +65,25 @@ def test_adhika_shravana_2023(adapter):
 def test_adhika_jyeshtha_2026(adapter):
     assert day(adapter, 2026, 6, 1)["masa"]["amanta"] == {"name": "Jyeshtha", "isAdhika": True}
     assert day(adapter, 2026, 7, 1)["masa"]["amanta"] == {"name": "Jyeshtha", "isAdhika": False}
+
+def test_adhika_jyeshtha_purnimanta_keeps_adhika_label_in_krishna_paksha(adapter):
+    # Drik Gujarati Panchang, New Delhi, 2026-06-14: both Amanta and
+    # Purnimanta are Jetha (Adhik); source URL is recorded in the test.
+    # This date is well inside the lunar month, so city-coordinate rounding
+    # cannot change the month assignment.
+    r = compute_daily(adapter, DELHI, date(2026, 6, 14))
+    assert r["paksha"] == "krishna"
+    assert r["masa"]["amanta"] == {"name": "Jyeshtha", "isAdhika": True}
+    assert r["masa"]["purnimanta"] == {"name": "Jyeshtha", "isAdhika": True}
+
+
+def test_nija_jyeshtha_purnimanta_after_adhika_month(adapter):
+    # After the Adhika Jyeshtha Amavasya, the Nija Jyeshtha Shukla Paksha
+    # uses the Nija month label in both systems.
+    r = day(adapter, 2026, 6, 16)
+    assert r["paksha"] == "shukla"
+    assert r["masa"]["amanta"] == {"name": "Jyeshtha", "isAdhika": False}
+    assert r["masa"]["purnimanta"] == {"name": "Jyeshtha", "isAdhika": False}
 
 
 def test_no_adhika_in_ordinary_year_scan(adapter):

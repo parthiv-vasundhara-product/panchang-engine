@@ -101,8 +101,10 @@ def test_daily_calculates_then_serves_from_database(client, db):
     assert d["calendar"]["vara"]["name"] == "Friday"
     assert d["calendar"]["masa"]["primarySystem"] == "amanta"          # gujarati profile
     assert d["calendar"]["samvat"]["primaryYear"] == 2081               # Kartikadi
-    assert d["calculation"]["status"] == "validated"
-    assert d["calculation"]["engineVersion"] == "1.2.0"
+    assert d["calculation"]["status"] == "quality_gate_passed"
+    assert d["calculation"]["referenceValidation"] == "not_verified"
+    assert d["calculation"]["traditionalReview"] == "pending"
+    assert d["calculation"]["engineVersion"] == "1.2.1+drik-v1@1"
     assert d["sun"]["sunrise"]["status"] == "available"
     assert {t["type"] for t in d["timings"]} >= {"rahu_kaal", "choghadiya", "hora"}
 
@@ -220,6 +222,39 @@ def test_run_job_tracks_progress_and_reuses_records(client, db):
     assert client.get("/v1/runs/doesnotexist", headers=H).status_code == 404
     big = dict(body, startDate="2020-01-01", endDate="2025-01-01")
     assert client.post("/v1/runs", json=big, headers=H).json()["error"]["code"] == "RANGE_TOO_LARGE"
+
+
+
+def test_batch_initialization_service_error_marks_job_failed(client, monkeypatch):
+    from app.services.panchang_service import ServiceError
+
+    svc = client.app.state.service
+    job_id = svc.create_run("ahmedabad", "gujarati", date(2025, 3, 14), date(2025, 3, 15))
+    monkeypatch.setattr(svc, "resolve_profile",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            ServiceError("UNKNOWN_PROFILE", "profile unavailable", 404)))
+    svc.execute_run(job_id)
+    run = svc.repo.get_run(job_id)
+    assert run["status"] == "failed"
+    assert run["validationStatus"] == "failed"
+    assert run["failed"] == 2
+    assert run["errors"][0]["code"] == "UNKNOWN_PROFILE"
+    assert run["completedAt"] is not None
+
+
+def test_batch_unexpected_initialization_error_marks_job_failed(client, monkeypatch):
+    svc = client.app.state.service
+    job_id = svc.create_run("ahmedabad", "gujarati", date(2025, 3, 14), date(2025, 3, 15))
+    monkeypatch.setattr(svc, "resolve_location",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("private details")))
+    svc.execute_run(job_id)
+    run = svc.repo.get_run(job_id)
+    assert run["status"] == "failed"
+    assert run["validationStatus"] == "failed"
+    assert run["failed"] == 2
+    assert run["errors"][0]["code"] == "INITIALIZATION_FAILED"
+    assert "private details" not in run["errors"][0]["message"]
+    assert run["completedAt"] is not None
 
 
 def test_selftest(client):
@@ -346,16 +381,18 @@ def test_calculation_records_convention_and_rule_sets(client):
     d = client.get("/v1/panchang", params=HOLI, headers=H).json()["data"]
     c = d["calculation"]
     assert c["convention"] == "drik-v1" and c["conventionVersion"] == "1"
-    assert c["ruleSets"] == {"masa": "masa-v1", "timings": "standard-v4",
+    assert c["ruleSets"] == {"masa": "masa-v2", "timings": "standard-v4",
                              "nakshatraMuhurtas": "nakshatra-muhurta-v1"}
     assert len(c["ephemerisSha256"]) == 64
-    assert c["engineVersion"] == "1.2.0"          # default convention keeps the plain version
+    assert c["engineVersion"] == "1.2.1+drik-v1@1"
 
 
 def test_other_convention_has_separate_cache_key(adapter):
     from app.config import cache_version
-    assert cache_version("drik-v1") == "1.2.0"
-    assert cache_version("astronomical") == "1.2.0+astronomical"
+    assert cache_version("drik-v1", "1") == "1.2.1+drik-v1@1"
+    assert cache_version("astronomical", "1") == "1.2.1+astronomical@1"
+    with pytest.raises(ValueError):
+        cache_version("drik-v1", "")
 
 
 def test_input_hash_changes_with_convention(adapter):

@@ -44,6 +44,8 @@ def test_tithi_names():
 # ---- ephemeris tests ---------------------------------------------------
 @pytest.fixture(scope="module")
 def adapter():
+    if not HAS_EPH:
+        pytest.skip("de440s.bsp not downloaded")
     from app.astronomy.ephemeris import AstronomyAdapter
     return AstronomyAdapter()
 
@@ -167,3 +169,34 @@ def test_pada_only_labelled_at_sunrise_on_first_nakshatra_interval(adapter):
     assert "padaAtSunrise" in ivs[0]
     assert ivs[0]["padaAtSunrise"] == r["nakshatra"]["atSunrise"]["padaAtSunrise"]
     assert all("padaAtSunrise" not in iv for iv in ivs[1:])
+
+
+@needs_eph
+def test_gate_rejects_non_sequential_anga_number(adapter):
+    from app.domain.quality import check_daily
+    r = _day(adapter)
+    iv = r["tithi"]["intervals"]
+    if len(iv) < 2:
+        pytest.skip("fixture day has only one tithi interval")
+    iv[1]["number"] = (iv[0]["number"] % 30) + 2
+    if iv[1]["number"] > 30:
+        iv[1]["number"] -= 30
+    assert "TITHI_SEQUENCE_INVALID" in check_daily(r, adapter)
+
+
+@needs_eph
+def test_gate_rejects_implausibly_short_anga(adapter):
+    from datetime import timedelta
+    from app.domain.quality import check_invariants
+    r = _day(adapter)
+    iv = r["nakshatra"]["intervals"]
+    iv[0]["endsAtUtc"] = (datetime.fromisoformat(iv[0]["startsAtUtc"]) + timedelta(minutes=1)).isoformat()
+    assert "NAKSHATRA_DURATION_IMPLAUSIBLE" in check_invariants(r, adapter)
+
+
+@needs_eph
+def test_pada_at_sunrise_is_not_repeated_on_later_segments(adapter):
+    r = _day(adapter)
+    assert "padaAtSunrise" in r["nakshatra"]["atSunrise"]
+    # The first interval is the one that contains sunrise and keeps the label; later intervals never carry it.
+    assert all("padaAtSunrise" not in x for x in r["nakshatra"]["intervals"][1:])
