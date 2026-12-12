@@ -67,3 +67,40 @@ def test_transits_expose_nakshatra_pada_and_convention_metadata():
         assert item["pada"] in (1, 2, 3, 4)
     sun = next(item for item in result["positions"] if item["graha"] == "sun")
     assert (sun["nakshatra"], sun["pada"]) == ("Ashwini", 4)      # fixture longitude 10 degrees
+
+
+# ---- per-category driver summary (derived from the engine's own top drivers) ----
+from app.rashifal.engine import _driver_summary  # noqa: E402
+
+
+def _drv(graha, house, contribution, **extra):
+    return {"graha": graha, "house": house, "contribution": contribution, **extra}
+
+
+def test_driver_summary_names_graha_house_and_tone():
+    text = _driver_summary([_drv("venus", 2, 0.6), _drv("mercury", 3, -0.4)], "en")
+    assert text == "Main influences: Venus · house 2 (supportive); Mercury · house 3 (needs care)."
+
+
+def test_driver_summary_flags_retrograde_combust_vedha_and_neutral():
+    text = _driver_summary([_drv("saturn", 7, 0.01, retrograde=True, combust=True, vedhaBy="sun")], "en")
+    assert "(neutral, retrograde, combust, obstructed)" in text
+
+
+def test_driver_summary_uses_only_top_two_and_handles_empty():
+    three = [_drv("sun", 1, 0.5), _drv("moon", 2, 0.4), _drv("mars", 3, 0.3)]
+    assert "Mars" not in _driver_summary(three, "en")
+    assert _driver_summary([], "en") == ""
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_daily_categories_carry_a_driver_summary_in_each_language(lang):
+    result = generate_daily_rashifal(FakeAdapter(), date(2026, 12, 11), "virgo", lang)
+    for category, body in result["categories"].items():
+        summary = body["driverSummary"]
+        assert summary and summary.endswith(".")
+        top = body["drivers"][0]
+        assert top["grahaLabel"] in summary and f"{top['house']}" in summary
+        # No Latin letters in hi/gu output: the line is fully localised.
+        if lang != "en":
+            assert not any("a" <= ch.lower() <= "z" for ch in summary)
