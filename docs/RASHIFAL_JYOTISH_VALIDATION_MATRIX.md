@@ -13,7 +13,7 @@ Source column: `secondary` means seen in secondary web sources only (see `docs/R
 - Rahu and Ketu are six houses apart and enter the base score as ONE combined vote (mean of both contributions).
 
 ## 1. House matrix: house of each graha counted from each Moon sign
-Columns are the transiting graha's sign; rows are the natal Moon sign. Cell = house number. Computed by `scoring.house_from` and by an independent formula `(graha_sign - moon_sign) mod 12 + 1`.
+Columns are the transiting graha's sign; rows are the natal Moon sign. Cell = house number. Computed by `scoring.house_from` and re-computed with the formula `(graha_sign - moon_sign) mod 12 + 1` as a consistency check only (same arithmetic, so it is NOT an independent validation; see section 11 for hand-derived cases).
 
 | Moon sign \ graha in | Aries | Taurus | Gemini | Cancer | Leo | Virgo | Libra | Scorpio | Sagittarius | Capricorn | Aquarius | Pisces |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -30,7 +30,7 @@ Columns are the transiting graha's sign; rows are the natal Moon sign. Cell = ho
 | Aquarius | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 1 | 2 |
 | Pisces | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 1 |
 
-Cells where code differs from the independent formula: **0** of 144. Hand-checked spot cases to be done by the reviewer: Moon in Virgo, Jupiter in Cancer -> house 11; Moon in Aries, Saturn in Pisces -> house 12.
+Cells where code differs from the formula: **0** of 144. This table applies to all nine grahas, because a house depends only on the sign the graha occupies.
 
 ## 2. Favourable-house rules (Gochar from Moon)
 A graha not in its list counts as unfavourable. Strength is zero-mean over 12 houses (`house_value`).
@@ -137,7 +137,7 @@ System `graha-drishti-whole-sign-houses-experimental`; policy `separate-rahu-and
 | AS-RAHU | Rahu | [5, 7, 9] | -1 | engine-experimental | UNREVIEWED | |
 | AS-KETU | Ketu | [5, 7, 9] | -1 | engine-experimental | UNREVIEWED | |
 
-Aspect target houses from each house (`target = (house - 1 + offset - 1) mod 12 + 1`), computed by `scoring.aspect_hits` against the independent formula:
+Aspect target houses from each house (`target = (house - 1 + offset - 1) mod 12 + 1`), computed by `scoring.aspect_hits` and re-computed with the same formula (consistency check only; hand cases are in section 11):
 
 | Graha | Aspecting from house 1 .. 12 -> target houses |
 |---|---|
@@ -151,7 +151,7 @@ Aspect target houses from each house (`target = (house - 1 + offset - 1) mod 12 
 | Rahu | 1:[5, 7, 9]; 2:[6, 8, 10]; 3:[7, 9, 11]; 4:[8, 10, 12]; 5:[9, 11, 1]; 6:[10, 12, 2]; 7:[11, 1, 3]; 8:[12, 2, 4]; 9:[1, 3, 5]; 10:[2, 4, 6]; 11:[3, 5, 7]; 12:[4, 6, 8] |
 | Ketu | 1:[5, 7, 9]; 2:[6, 8, 10]; 3:[7, 9, 11]; 4:[8, 10, 12]; 5:[9, 11, 1]; 6:[10, 12, 2]; 7:[11, 1, 3]; 8:[12, 2, 4]; 9:[1, 3, 5]; 10:[2, 4, 6]; 11:[3, 5, 7]; 12:[4, 6, 8] |
 
-Aspect mismatches vs independent formula: **0**.
+Aspect differences vs the formula: **0**.
 
 ## 6. Retrograde, combustion, nodes
 | Rule ID | Rule | Value | Source | Status | Reviewer / date / comment |
@@ -176,10 +176,10 @@ Category score uses weights below; `x = clamp(weighted mean of graha contributio
 | SC-CAREER | Career | {'sun': 3, 'saturn': 4, 'mercury': 3, 'jupiter': 3, 'mars': 2, 'nodes': 2} | [6, 10] | engine-experimental | UNREVIEWED | |
 | SC-HEALTH | Health | {'sun': 2, 'moon': 2, 'mars': 2, 'saturn': 3, 'jupiter': 1, 'nodes': 2} | [1, 6] | engine-experimental | UNREVIEWED | |
 | SC-MONEY | Money | {'jupiter': 4, 'venus': 3, 'mercury': 3, 'saturn': 2, 'sun': 1, 'nodes': 2} | [2, 11] | engine-experimental | UNREVIEWED | |
-| SC-SCALE | Score scale centre/span/min/max | {'centre': 59, 'span': 45, 'min': 5, 'max': 95} | engine-experimental | UNREVIEWED | |
-| SC-BANDS | Band cutoffs | {'supportiveMin': 60, 'challengingBelow': 40} | engine-experimental | UNREVIEWED | |
-| SC-DAY | Daily = time-weighted mean of constant-sign segments | | engine | UNREVIEWED | |
-| SC-WEEK | Weekly = arithmetic mean of 7 daily scores (Mon-Sun, half up) | | engine | UNREVIEWED | |
+| SC-SCALE | Score scale (centre/span/min/max) | {'centre': 59, 'span': 45, 'min': 5, 'max': 95} | n/a | engine-experimental | UNREVIEWED | |
+| SC-BANDS | Band cutoffs | {'supportiveMin': 60, 'challengingBelow': 40} | n/a | engine-experimental | UNREVIEWED | |
+| SC-DAY | Daily | time-weighted mean of constant-sign segments | n/a | engine | UNREVIEWED | |
+| SC-WEEK | Weekly | arithmetic mean of 7 daily scores (Mon-Sun, half up) | n/a | engine | UNREVIEWED | |
 
 Saturn flags (informational, not scored):
 
@@ -203,16 +203,62 @@ Saturn flags (informational, not scored):
 | Saturn | -0.33 | -0.33 | +1.00 | -0.33 | -0.33 | +1.00 | -0.33 | -0.33 | -0.33 | -0.33 | +1.00 | -0.33 | +0.000 |
 | Nodes | -0.33 | -0.33 | +1.00 | -0.33 | -0.33 | +1.00 | -0.33 | -0.33 | -0.33 | -0.33 | +1.00 | -0.33 | +0.000 |
 
-## 9. Language and wording (English, Hindi, Gujarati)
-| Item | Status | Reviewer / date / comment |
-|---|---|---|
-| Rashi names in en / hi / gu | UNREVIEWED | |
-| Graha names in en / hi / gu | UNREVIEWED | |
-| House names in en / hi / gu | UNREVIEWED | |
-| Category labels (love, career, health, money) in en / hi / gu | UNREVIEWED | |
-| Band labels (Supportive, Mixed, Challenging) in en / hi / gu | UNREVIEWED | |
-| Driver and flag sentences in en / hi / gu | UNREVIEWED | |
-| Certainty and health/money disclaimer wording in en / hi / gu | UNREVIEWED | |
+## 9. Reading text for review (English, Hindi, Gujarati)
+Text below is read from `app/rashifal/engine.py` as the API serves it. Every cell is `UNREVIEWED`; a fluent reviewer must approve meaning, certainty and cultural terms. Health text must stay general and non-medical; no outcome is guaranteed.
+
+### 9.1 Names
+| Item | English | Hindi | Gujarati | Status | Reviewer / date / comment |
+|---|---|---|---|---|---|
+| Rashi 1 | Aries | मेष | મેષ | UNREVIEWED | |
+| Rashi 2 | Taurus | वृषभ | વૃષભ | UNREVIEWED | |
+| Rashi 3 | Gemini | मिथुन | મિથુન | UNREVIEWED | |
+| Rashi 4 | Cancer | कर्क | કર્ક | UNREVIEWED | |
+| Rashi 5 | Leo | सिंह | સિંહ | UNREVIEWED | |
+| Rashi 6 | Virgo | कन्या | કન્યા | UNREVIEWED | |
+| Rashi 7 | Libra | तुला | તુલા | UNREVIEWED | |
+| Rashi 8 | Scorpio | वृश्चिक | વૃશ્ચિક | UNREVIEWED | |
+| Rashi 9 | Sagittarius | धनु | ધનુ | UNREVIEWED | |
+| Rashi 10 | Capricorn | मकर | મકર | UNREVIEWED | |
+| Rashi 11 | Aquarius | कुंभ | કુંભ | UNREVIEWED | |
+| Rashi 12 | Pisces | मीन | મીન | UNREVIEWED | |
+| Graha sun | Sun | सूर्य | સૂર્ય | UNREVIEWED | |
+| Graha moon | Moon | चंद्र | ચંદ્ર | UNREVIEWED | |
+| Graha mars | Mars | मंगल | મંગળ | UNREVIEWED | |
+| Graha mercury | Mercury | बुध | બુધ | UNREVIEWED | |
+| Graha jupiter | Jupiter | गुरु | ગુરુ | UNREVIEWED | |
+| Graha venus | Venus | शुक्र | શુક્ર | UNREVIEWED | |
+| Graha saturn | Saturn | शनि | શનિ | UNREVIEWED | |
+| Graha rahu | Rahu | राहु | રાહુ | UNREVIEWED | |
+| Graha ketu | Ketu | केतु | કેતુ | UNREVIEWED | |
+| Rahu-Ketu combined label | Rahu-Ketu | राहु-केतु | રાહુ-કેતુ | UNREVIEWED | |
+| Band label: Supportive | Supportive | अनुकूल | અનુકૂળ | UNREVIEWED | |
+| Band label: Mixed | Mixed | मिश्रित | મિશ્ર | UNREVIEWED | |
+| Band label: Challenging | Challenging | सावधानी | સાવચેતી | UNREVIEWED | |
+
+### 9.2 Category reading templates (one sentence per band)
+| Template ID | Category / band | English | Hindi | Gujarati | Status | Reviewer / date / comment |
+|---|---|---|---|---|---|---|
+| TX-LOVE-SUPPORTIVE | Love / Supportive | Relationships and cooperation may feel easier. Make room for honest conversation and shared plans. | रिश्तों और सहयोग के लिए दिन अनुकूल रह सकता है। खुलकर बातचीत करें और साझा योजनाओं को समय दें। | સંબંધો અને સહકાર માટે દિવસ અનુકૂળ રહી શકે છે. ખુલ્લી વાતચીત કરો અને સહિયારી યોજનાઓને સમય આપો. | UNREVIEWED | |
+| TX-LOVE-MIXED | Love / Mixed | Keep expectations balanced; patience and clear communication can help avoid small misunderstandings. | अपेक्षाएँ संतुलित रखें। धैर्य और स्पष्ट संवाद छोटी गलतफहमियों से बचा सकते हैं। | અપેક્ષાઓ સંતુલિત રાખો. ધીરજ અને સ્પષ્ટ વાતચીત નાની ગેરસમજ ટાળી શકે છે. | UNREVIEWED | |
+| TX-LOVE-CHALLENGING | Love / Challenging | Avoid rushing emotional decisions. Give important conversations time and space. | भावनात्मक निर्णय जल्दबाज़ी में न लें। महत्वपूर्ण बातचीत को समय दें। | લાગણીસભર નિર્ણયો ઉતાવળમાં ન લો. મહત્વપૂર્ણ વાતચીત માટે સમય આપો. | UNREVIEWED | |
+| TX-CAREER-SUPPORTIVE | Career / Supportive | A constructive day for taking initiative, organising priorities and following through on important work. | काम में पहल करने, प्राथमिकताएँ व्यवस्थित करने और ज़िम्मेदारियाँ पूरी करने के लिए दिन सहायक रह सकता है। | કામમાં પહેલ કરવા, પ્રાથમિકતાઓ ગોઠવવા અને જવાબદારીઓ પૂર્ણ કરવા દિવસ સહાયક રહી શકે છે. | UNREVIEWED | |
+| TX-CAREER-MIXED | Career / Mixed | Progress may be gradual. Focus on practical priorities, careful communication and steady execution. | प्रगति धीरे हो सकती है। व्यावहारिक प्राथमिकताओं और स्पष्ट संवाद पर ध्यान दें। | પ્રગતિ ધીમી હોઈ શકે છે. વ્યવહારુ પ્રાથમિકતાઓ અને સ્પષ્ટ સંવાદ પર ધ્યાન આપો. | UNREVIEWED | |
+| TX-CAREER-CHALLENGING | Career / Challenging | Reduce avoidable pressure and double-check commitments before taking action. | अनावश्यक दबाव कम रखें और कोई कदम उठाने से पहले प्रतिबद्धताएँ जाँच लें। | બિનજરૂરી દબાણ ઘટાડો અને પગલું ભરતા પહેલાં જવાબદારીઓ ફરી તપાસો. | UNREVIEWED | |
+| TX-HEALTH-SUPPORTIVE | Health / Supportive | Use the day to support your wellbeing with regular rest, balanced routines and sensible pacing. | नियमित आराम, संतुलित दिनचर्या और उचित गति से अपनी सेहत का ध्यान रखें। | નિયમિત આરામ, સંતુલિત દિનચર્યા અને યોગ્ય ગતિથી સુખાકારીનું ધ્યાન રાખો. | UNREVIEWED | |
+| TX-HEALTH-MIXED | Health / Mixed | Keep a steady routine and avoid overloading your schedule. This is general wellbeing guidance, not medical advice. | दिनचर्या स्थिर रखें और काम का अत्यधिक बोझ न लें। यह सामान्य कल्याण संबंधी सुझाव है, चिकित्सकीय सलाह नहीं। | દિનચર્યા સ્થિર રાખો અને કામનો અતિરેક ટાળો. આ સામાન્ય સુખાકારી સૂચન છે, તબીબી સલાહ નથી. | UNREVIEWED | |
+| TX-HEALTH-CHALLENGING | Health / Challenging | Prioritise rest and moderation. Astrology cannot assess or diagnose a health condition. | आराम और संयम को प्राथमिकता दें। ज्योतिष किसी स्वास्थ्य समस्या का निदान नहीं कर सकता। | આરામ અને સંયમને પ્રાથમિકતા આપો. જ્યોતિષ કોઈ આરોગ્ય સમસ્યાનું નિદાન કરી શકતું નથી. | UNREVIEWED | |
+| TX-MONEY-SUPPORTIVE | Money / Supportive | A comparatively supportive time to review plans and make considered financial decisions. | वित्तीय योजनाओं की समीक्षा और सोच-समझकर निर्णय लेने के लिए समय अपेक्षाकृत अनुकूल रह सकता है। | આર્થિક યોજનાઓની સમીક્ષા અને વિચારપૂર્વક નિર્ણય લેવા માટે સમય પ્રમાણમાં અનુકૂળ રહી શકે છે. | UNREVIEWED | |
+| TX-MONEY-MIXED | Money / Mixed | Prefer budgeting and careful review over impulsive purchases or speculative decisions. | जल्दबाज़ी में खरीदारी या जोखिम लेने के बजाय बजट और विवरण जाँचें। | ઉતાવળની ખરીદી કે જોખમ કરતાં બજેટ અને વિગતો તપાસવાનું પસંદ કરો. | UNREVIEWED | |
+| TX-MONEY-CHALLENGING | Money / Challenging | Be conservative with spending and verify details before making financial commitments. | खर्च में सावधानी रखें और वित्तीय प्रतिबद्धता से पहले सभी विवरण सत्यापित करें। | ખર્ચમાં સાવચેતી રાખો અને નાણાકીય પ્રતિબદ્ધતા પહેલાં વિગતો ચકાસો. | UNREVIEWED | |
+
+### 9.3 Overall (general) reading templates
+| Template ID | Band | English | Hindi | Gujarati | Status | Reviewer / date / comment |
+|---|---|---|---|---|---|---|
+| TX-GENERAL-SUPPORTIVE | Supportive | Overall, the transit pattern looks comparatively supportive. Keep plans practical and communicate clearly. | कुल मिलाकर गोचर अपेक्षाकृत अनुकूल संकेत देता है। योजनाएँ व्यावहारिक रखें और स्पष्ट संवाद करें। | એકંદરે ગ્રહગોચર પ્રમાણમાં અનુકૂળ સંકેત આપે છે. યોજનાઓ વ્યવહારુ રાખો અને સ્પષ્ટ વાતચીત કરો. | UNREVIEWED | |
+| TX-GENERAL-MIXED | Mixed | The day may bring a blend of supportive and demanding themes. Take a balanced, measured approach. | दिन में अनुकूल और चुनौतीपूर्ण, दोनों तरह के संकेत हो सकते हैं। संतुलित दृष्टिकोण रखें। | દિવસમાં અનુકૂળ અને પડકારજનક બંને પ્રકારના સંકેતો હોઈ શકે છે. સંતુલિત અભિગમ રાખો. | UNREVIEWED | |
+| TX-GENERAL-CHALLENGING | Challenging | Some themes may require extra patience. Avoid rushed decisions and focus on what you can control. | कुछ मामलों में अतिरिक्त धैर्य रखें। जल्दबाज़ी से बचें और अपने नियंत्रण वाली बातों पर ध्यान दें। | કેટલીક બાબતોમાં વધારાની ધીરજ રાખો. ઉતાવળ ટાળો અને તમારા નિયંત્રણમાં હોય તેના પર ધ્યાન આપો. | UNREVIEWED | |
+
+Driver sentences: the API returns drivers as structured data (graha, house, favourable flag, dignity, vedhaBy, contribution) with localized graha names only; there is no free-text driver sentence to translate yet. Reviewer to decide whether driver sentences should be added.
 
 ## 10. Not modelled (reviewer to mark in scope or deferred)
 - Moolatrikona and compound (panchadha) friendship: UNREVIEWED
@@ -223,7 +269,82 @@ Saturn flags (informational, not scored):
 - Sade Sati effect strength (flag only): UNREVIEWED
 - Dasha and natal-chart personalisation: UNREVIEWED
 
-## 11. Reviewer sign-off
+## 11. Hand-derived verification cases
+Literal expectations in `validation/reference/jyotish_hand_cases.json`, derived by counting signs / standard tables, not by engine formulas. Each row is evaluated against the current code. These prove the code matches the hand derivation; they do not prove the Jyotish rule itself is correct.
+
+| Case | Expected | Code result | Pass |
+|---|---|---|---|
+| House: Moon in Virgo, graha in Cancer (Virgo1 Libra2 Scorpio3 Sagittarius4 Capricorn5 Aquarius6 Pisces7 Aries8 Taurus9 Gemini10 Cancer11) | 11 | 11 | PASS |
+| House: Moon in Aries, graha in Pisces (Pisces is the 12th sign from Aries) | 12 | 12 | PASS |
+| House: Moon in Pisces, graha in Aries (Pisces1 Aries2) | 2 | 2 | PASS |
+| House: Moon in Leo, graha in Leo (same sign) | 1 | 1 | PASS |
+| House: Moon in Libra, graha in Aries (Libra1 Scorpio2 Sagittarius3 Capricorn4 Aquarius5 Pisces6 Aries7) | 7 | 7 | PASS |
+| House: Moon in Capricorn, graha in Gemini (Capricorn1 Aquarius2 Pisces3 Aries4 Taurus5 Gemini6) | 6 | 6 | PASS |
+| House: Moon in Gemini, graha in Scorpio (Gemini1 Cancer2 Leo3 Virgo4 Libra5 Scorpio6) | 6 | 6 | PASS |
+| House: Moon in Scorpio, graha in Libra (Libra is the sign just before Scorpio) | 12 | 12 | PASS |
+| Dignity: Sun in Aries | exalted | exalted | PASS |
+| Dignity: Sun in Libra | debilitated | debilitated | PASS |
+| Dignity: Sun in Leo | own | own | PASS |
+| Dignity: Moon in Taurus | exalted | exalted | PASS |
+| Dignity: Moon in Scorpio | debilitated | debilitated | PASS |
+| Dignity: Moon in Cancer | own | own | PASS |
+| Dignity: Mars in Capricorn | exalted | exalted | PASS |
+| Dignity: Mars in Cancer | debilitated | debilitated | PASS |
+| Dignity: Mars in Aries | own | own | PASS |
+| Dignity: Mars in Scorpio | own | own | PASS |
+| Dignity: Mercury in Virgo | exalted | exalted | PASS |
+| Dignity: Mercury in Pisces | debilitated | debilitated | PASS |
+| Dignity: Mercury in Gemini | own | own | PASS |
+| Dignity: Jupiter in Cancer | exalted | exalted | PASS |
+| Dignity: Jupiter in Capricorn | debilitated | debilitated | PASS |
+| Dignity: Jupiter in Sagittarius | own | own | PASS |
+| Dignity: Jupiter in Pisces | own | own | PASS |
+| Dignity: Venus in Pisces | exalted | exalted | PASS |
+| Dignity: Venus in Virgo | debilitated | debilitated | PASS |
+| Dignity: Venus in Taurus | own | own | PASS |
+| Dignity: Venus in Libra | own | own | PASS |
+| Dignity: Saturn in Libra | exalted | exalted | PASS |
+| Dignity: Saturn in Aries | debilitated | debilitated | PASS |
+| Dignity: Saturn in Capricorn | own | own | PASS |
+| Dignity: Saturn in Aquarius | own | own | PASS |
+| Dignity: Sun in Cancer (lord Moon is a natural friend of the Sun) | friend | friend | PASS |
+| Dignity: Sun in Taurus (lord Venus is a natural enemy of the Sun) | enemy | enemy | PASS |
+| Dignity: Sun in Gemini (lord Mercury is neither friend nor enemy in the engine table) | neutral | neutral | PASS |
+| Dignity: Mars in Virgo (lord Mercury is a natural enemy of Mars) | enemy | enemy | PASS |
+| Dignity: Moon in Gemini (lord Mercury is a natural friend of the Moon) | friend | friend | PASS |
+| Dignity: Moon in Aries (lord Mars: neutral) | neutral | neutral | PASS |
+| Dignity: Saturn in Leo (lord Sun is a natural enemy of Saturn) | enemy | enemy | PASS |
+| Dignity: Jupiter in Gemini (lord Mercury is a natural enemy of Jupiter) | enemy | enemy | PASS |
+| Aspect: Mars from house 1 | [4, 7, 8] | [4, 7, 8] | PASS |
+| Aspect: Mars from house 12 | [3, 6, 7] | [3, 6, 7] | PASS |
+| Aspect: Jupiter from house 1 | [5, 7, 9] | [5, 7, 9] | PASS |
+| Aspect: Jupiter from house 12 | [4, 6, 8] | [4, 6, 8] | PASS |
+| Aspect: Saturn from house 1 | [3, 7, 10] | [3, 7, 10] | PASS |
+| Aspect: Saturn from house 10 | [12, 4, 7] | [12, 4, 7] | PASS |
+| Aspect: Sun from house 4 | [10] | [10] | PASS |
+| Aspect: Moon from house 9 | [3] | [3] | PASS |
+| Aspect: Venus from house 7 | [1] | [1] | PASS |
+| Aspect: Mercury from house 2 | [8] | [8] | PASS |
+| Aspect: Rahu from house 8 | [12, 2, 4] | [12, 2, 4] | PASS |
+| Aspect: Ketu from house 2 | [6, 8, 10] | [6, 8, 10] | PASS |
+| Favourable: Sun in house 3 | True | True | PASS |
+| Favourable: Sun in house 8 | False | False | PASS |
+| Favourable: Moon in house 1 | True | True | PASS |
+| Favourable: Moon in house 8 | False | False | PASS |
+| Favourable: Mars in house 6 | True | True | PASS |
+| Favourable: Mars in house 7 | False | False | PASS |
+| Favourable: Mercury in house 4 | True | True | PASS |
+| Favourable: Mercury in house 5 | False | False | PASS |
+| Favourable: Jupiter in house 9 | True | True | PASS |
+| Favourable: Jupiter in house 8 | False | False | PASS |
+| Favourable: Venus in house 12 | True | True | PASS |
+| Favourable: Venus in house 7 | False | False | PASS |
+| Favourable: Saturn in house 11 | True | True | PASS |
+| Favourable: Saturn in house 8 | False | False | PASS |
+| Favourable: Nodes in house 3 | True | True | PASS |
+| Favourable: Nodes in house 12 | False | False | PASS |
+
+## 12. Reviewer sign-off
 | Reviewer name and role | Tradition/convention chosen | Date | Overall decision (APPROVED / NEEDS_REVISION / REJECTED) | Required changes |
 |---|---|---|---|---|
 | | | | | |

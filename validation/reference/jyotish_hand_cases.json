@@ -1,0 +1,60 @@
+{
+  "_note": "Hand-derived expectations (counted sign by sign / taken from standard dignity and aspect tables), NOT produced by any formula in the engine. Used by tests/test_rashifal_matrix.py and validation/gen_jyotish_matrix.py. A reviewer must still confirm them.",
+  "houses": [
+    {"moon": "Virgo", "graha_in": "Cancer", "house": 11, "count": "Virgo1 Libra2 Scorpio3 Sagittarius4 Capricorn5 Aquarius6 Pisces7 Aries8 Taurus9 Gemini10 Cancer11"},
+    {"moon": "Aries", "graha_in": "Pisces", "house": 12, "count": "Pisces is the 12th sign from Aries"},
+    {"moon": "Pisces", "graha_in": "Aries", "house": 2, "count": "Pisces1 Aries2"},
+    {"moon": "Leo", "graha_in": "Leo", "house": 1, "count": "same sign"},
+    {"moon": "Libra", "graha_in": "Aries", "house": 7, "count": "Libra1 Scorpio2 Sagittarius3 Capricorn4 Aquarius5 Pisces6 Aries7"},
+    {"moon": "Capricorn", "graha_in": "Gemini", "house": 6, "count": "Capricorn1 Aquarius2 Pisces3 Aries4 Taurus5 Gemini6"},
+    {"moon": "Gemini", "graha_in": "Scorpio", "house": 6, "count": "Gemini1 Cancer2 Leo3 Virgo4 Libra5 Scorpio6"},
+    {"moon": "Scorpio", "graha_in": "Libra", "house": 12, "count": "Libra is the sign just before Scorpio"}
+  ],
+  "dignity": [
+    {"graha": "sun", "sign": "Aries", "state": "exalted"}, {"graha": "sun", "sign": "Libra", "state": "debilitated"},
+    {"graha": "sun", "sign": "Leo", "state": "own"}, {"graha": "moon", "sign": "Taurus", "state": "exalted"},
+    {"graha": "moon", "sign": "Scorpio", "state": "debilitated"}, {"graha": "moon", "sign": "Cancer", "state": "own"},
+    {"graha": "mars", "sign": "Capricorn", "state": "exalted"}, {"graha": "mars", "sign": "Cancer", "state": "debilitated"},
+    {"graha": "mars", "sign": "Aries", "state": "own"}, {"graha": "mars", "sign": "Scorpio", "state": "own"},
+    {"graha": "mercury", "sign": "Virgo", "state": "exalted"}, {"graha": "mercury", "sign": "Pisces", "state": "debilitated"},
+    {"graha": "mercury", "sign": "Gemini", "state": "own"}, {"graha": "jupiter", "sign": "Cancer", "state": "exalted"},
+    {"graha": "jupiter", "sign": "Capricorn", "state": "debilitated"}, {"graha": "jupiter", "sign": "Sagittarius", "state": "own"},
+    {"graha": "jupiter", "sign": "Pisces", "state": "own"}, {"graha": "venus", "sign": "Pisces", "state": "exalted"},
+    {"graha": "venus", "sign": "Virgo", "state": "debilitated"}, {"graha": "venus", "sign": "Taurus", "state": "own"},
+    {"graha": "venus", "sign": "Libra", "state": "own"}, {"graha": "saturn", "sign": "Libra", "state": "exalted"},
+    {"graha": "saturn", "sign": "Aries", "state": "debilitated"}, {"graha": "saturn", "sign": "Capricorn", "state": "own"},
+    {"graha": "saturn", "sign": "Aquarius", "state": "own"},
+    {"graha": "sun", "sign": "Cancer", "state": "friend", "why": "lord Moon is a natural friend of the Sun"},
+    {"graha": "sun", "sign": "Taurus", "state": "enemy", "why": "lord Venus is a natural enemy of the Sun"},
+    {"graha": "sun", "sign": "Gemini", "state": "neutral", "why": "lord Mercury is neither friend nor enemy in the engine table"},
+    {"graha": "mars", "sign": "Virgo", "state": "enemy", "why": "lord Mercury is a natural enemy of Mars"},
+    {"graha": "moon", "sign": "Gemini", "state": "friend", "why": "lord Mercury is a natural friend of the Moon"},
+    {"graha": "moon", "sign": "Aries", "state": "neutral", "why": "lord Mars: neutral"},
+    {"graha": "saturn", "sign": "Leo", "state": "enemy", "why": "lord Sun is a natural enemy of Saturn"},
+    {"graha": "jupiter", "sign": "Gemini", "state": "enemy", "why": "lord Mercury is a natural enemy of Jupiter"}
+  ],
+  "aspects": [
+    {"graha": "mars", "from_house": 1, "targets": [4, 7, 8]},
+    {"graha": "mars", "from_house": 12, "targets": [3, 6, 7]},
+    {"graha": "jupiter", "from_house": 1, "targets": [5, 7, 9]},
+    {"graha": "jupiter", "from_house": 12, "targets": [4, 6, 8]},
+    {"graha": "saturn", "from_house": 1, "targets": [3, 7, 10]},
+    {"graha": "saturn", "from_house": 10, "targets": [12, 4, 7]},
+    {"graha": "sun", "from_house": 4, "targets": [10]},
+    {"graha": "moon", "from_house": 9, "targets": [3]},
+    {"graha": "venus", "from_house": 7, "targets": [1]},
+    {"graha": "mercury", "from_house": 2, "targets": [8]},
+    {"graha": "rahu", "from_house": 8, "targets": [12, 2, 4]},
+    {"graha": "ketu", "from_house": 2, "targets": [6, 8, 10]}
+  ],
+  "favourable": [
+    {"graha": "sun", "house": 3, "favourable": true}, {"graha": "sun", "house": 8, "favourable": false},
+    {"graha": "moon", "house": 1, "favourable": true}, {"graha": "moon", "house": 8, "favourable": false},
+    {"graha": "mars", "house": 6, "favourable": true}, {"graha": "mars", "house": 7, "favourable": false},
+    {"graha": "mercury", "house": 4, "favourable": true}, {"graha": "mercury", "house": 5, "favourable": false},
+    {"graha": "jupiter", "house": 9, "favourable": true}, {"graha": "jupiter", "house": 8, "favourable": false},
+    {"graha": "venus", "house": 12, "favourable": true}, {"graha": "venus", "house": 7, "favourable": false},
+    {"graha": "saturn", "house": 11, "favourable": true}, {"graha": "saturn", "house": 8, "favourable": false},
+    {"graha": "nodes", "house": 3, "favourable": true}, {"graha": "nodes", "house": 12, "favourable": false}
+  ]
+}

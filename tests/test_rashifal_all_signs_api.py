@@ -42,6 +42,7 @@ def client(adapter):
 def get(client, path, **params):
     if "lat" not in params and "lon" not in params:
         params.update(lat=23.0225, lon=72.5714)
+    params.setdefault("timezone", "Asia/Kolkata")
     return client.get(f"/v1/rashifal/{path}", params=params, headers=HEADERS)
 
 
