@@ -90,6 +90,21 @@ def cities(search: str | None = Query(default=None, max_length=60, description="
             for d in docs]
 
 
+# Plausibility limit for a supplied timezone against the longitude (hours). Real zones can sit well away from
+# lon/15 (China spans 5 time zones with one clock), so this only catches gross mismatches such as Asia/Kolkata for
+# New York; it is NOT a coordinate-to-timezone lookup and the caller stays responsible for a correct zone.
+TZ_LONGITUDE_TOLERANCE_HOURS = 5.0
+
+
+def _check_timezone_plausible(zone, day, lon):
+    noon = datetime(day.year, day.month, day.day, 12, tzinfo=zone)
+    offset_hours = noon.utcoffset().total_seconds() / 3600.0
+    gap = abs((offset_hours - lon / 15.0 + 12.0) % 24.0 - 12.0)
+    if gap > TZ_LONGITUDE_TOLERANCE_HOURS:
+        raise ValueError(f"timezone {zone.key} (UTC{offset_hours:+g}) is implausible for longitude {lon}; "
+                         "pass the IANA timezone of the location")
+
+
 def _require_pair(lat, lon):
     if lat is None or lon is None:
         raise ValueError("lat and lon are required; the API does not assume a default city")
@@ -102,7 +117,7 @@ def daily_rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
-        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        timezone: str = Query(min_length=1, max_length=64, description="Required IANA timezone of the location, e.g. Asia/Kolkata (no default)"),
         lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
         lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
         svc: PanchangService = Depends(get_service)):
@@ -111,6 +126,7 @@ def daily_rashifal(
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _require_pair(lat, lon)
+        _check_timezone_plausible(zone, day, lon)
         svc.check_date(day)
         return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
     except (ValueError, KeyError) as exc:
@@ -122,7 +138,7 @@ def weekly_rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
         date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
-        timezone: str = Query(default="Asia/Kolkata", max_length=64),
+        timezone: str = Query(min_length=1, max_length=64, description="Required IANA timezone of the location, e.g. Asia/Kolkata (no default)"),
         lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
         lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
         svc: PanchangService = Depends(get_service)):
@@ -131,6 +147,7 @@ def weekly_rashifal(
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _require_pair(lat, lon)
+        _check_timezone_plausible(zone, day, lon)
         week_start = day - timedelta(days=day.weekday())
         for offset in range(7):
             svc.check_date(week_start + timedelta(days=offset))
@@ -143,15 +160,16 @@ def weekly_rashifal(
 def rashifal_transits(
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
         lang: str = Query(default="en", pattern="^(en|hi|gu)$"),
-        timezone: str = Query(default="Asia/Kolkata", max_length=64),
-        lat: float | None = Query(default=None, ge=-90, le=90, description="Reference latitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
-        lon: float | None = Query(default=None, ge=-180, le=180, description="Reference longitude for sunrise (fixed Ahmedabad default; pass lat+lon for local sunrise)"),
+        timezone: str = Query(min_length=1, max_length=64, description="Required IANA timezone of the location, e.g. Asia/Kolkata (no default)"),
+        lat: float | None = Query(default=None, ge=-90, le=90, description="Required reference latitude for local sunrise"),
+        lon: float | None = Query(default=None, ge=-180, le=180, description="Required reference longitude for local sunrise"),
         svc: PanchangService = Depends(get_service)):
     """Return geocentric sidereal positions (Panchang convention) at local sunrise of the reference location."""
     try:
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _require_pair(lat, lon)
+        _check_timezone_plausible(zone, day, lon)
         svc.check_date(day)
         return generate_transits(svc.adapter, day, timezone, lang, lat, lon)
     except (ValueError, KeyError) as exc:

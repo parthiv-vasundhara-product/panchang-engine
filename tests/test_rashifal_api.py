@@ -22,7 +22,7 @@ def test_daily_rashifal_route_returns_categories_and_transits():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/daily",
-        params={"rashi": "virgo", "date": "2026-12-11", "lang": "gu", "lat": 23.0225, "lon": 72.5714},
+        params={"rashi": "virgo", "date": "2026-12-11", "lang": "gu", "lat": 23.0225, "lon": 72.5714, "timezone": "Asia/Kolkata"},
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -35,8 +35,8 @@ def test_daily_rashifal_route_returns_categories_and_transits():
 
 def test_transits_route_requires_internal_token():
     client, headers = make_client()
-    assert client.get("/v1/rashifal/transits", params={"date": "2026-12-11"}).status_code == 401
-    response = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": 23.0225, "lon": 72.5714}, headers=headers)
+    assert client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "timezone": "Asia/Kolkata"}).status_code == 401
+    response = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": 23.0225, "lon": 72.5714, "timezone": "Asia/Kolkata"}, headers=headers)
     assert response.status_code == 200, response.text
     assert len(response.json()["positions"]) == 9
 
@@ -44,9 +44,9 @@ def test_transits_route_requires_internal_token():
 def test_all_rashifal_routes_require_explicit_coordinates():
     client, headers = make_client()
     requests = [
-        ("/v1/rashifal/daily", {"rashi": "virgo", "date": "2026-12-11"}),
-        ("/v1/rashifal/weekly", {"rashi": "virgo", "date": "2026-12-11"}),
-        ("/v1/rashifal/transits", {"date": "2026-12-11"}),
+        ("/v1/rashifal/daily", {"rashi": "virgo", "date": "2026-12-11", "timezone": "Asia/Kolkata"}),
+        ("/v1/rashifal/weekly", {"rashi": "virgo", "date": "2026-12-11", "timezone": "Asia/Kolkata"}),
+        ("/v1/rashifal/transits", {"date": "2026-12-11", "timezone": "Asia/Kolkata"}),
     ]
     for path, params in requests:
         response = client.get(path, params=params, headers=headers)
@@ -57,7 +57,7 @@ def test_daily_rashifal_rejects_unknown_sign():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/daily",
-        params={"rashi": "ophiuchus", "date": "2026-12-11", "lat": 23.0225, "lon": 72.5714},
+        params={"rashi": "ophiuchus", "date": "2026-12-11", "lat": 23.0225, "lon": 72.5714, "timezone": "Asia/Kolkata"},
         headers=headers,
     )
     assert response.status_code == 422
@@ -67,7 +67,7 @@ def test_weekly_rashifal_route_returns_monday_to_sunday_aggregation():
     client, headers = make_client()
     response = client.get(
         "/v1/rashifal/weekly",
-        params={"rashi": "virgo", "date": "2026-12-11", "lang": "hi", "lat": 23.0225, "lon": 72.5714},
+        params={"rashi": "virgo", "date": "2026-12-11", "lang": "hi", "lat": 23.0225, "lon": 72.5714, "timezone": "Asia/Kolkata"},
         headers=headers,
     )
     assert response.status_code == 200, response.text
@@ -77,3 +77,33 @@ def test_weekly_rashifal_route_returns_monday_to_sunday_aggregation():
     assert body["weekEnd"] == "2026-12-13"
     assert len(body["daily"]) == 7
     assert set(body["categories"]) == {"love", "career", "health", "money"}
+
+
+def test_all_rashifal_routes_require_an_explicit_timezone():
+    client, headers = make_client()
+    base = {"date": "2026-12-11", "lat": 23.0225, "lon": 72.5714}
+    for path, extra in (("daily", {"rashi": "virgo"}), ("weekly", {"rashi": "virgo"}), ("transits", {})):
+        response = client.get(f"/v1/rashifal/{path}", params={**base, **extra}, headers=headers)
+        assert response.status_code == 422, (path, response.text)
+
+
+def test_timezone_that_is_implausible_for_the_longitude_is_rejected():
+    client, headers = make_client()
+    # Asia/Kolkata with New York coordinates would give a sunrise window about 10 hours wrong.
+    for path, extra in (("daily", {"rashi": "virgo"}), ("weekly", {"rashi": "virgo"}), ("transits", {})):
+        response = client.get(f"/v1/rashifal/{path}", params={"date": "2026-12-11", "lat": 40.7128, "lon": -74.006,
+                                                                "timezone": "Asia/Kolkata", **extra}, headers=headers)
+        assert response.status_code == 422, (path, response.text)
+        assert "implausible" in response.text
+    ok = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": 40.7128, "lon": -74.006,
+                                                     "timezone": "America/New_York"}, headers=headers)
+    assert ok.status_code == 200, ok.text
+
+
+def test_wide_single_clock_zones_and_the_date_line_are_not_falsely_rejected():
+    client, headers = make_client()
+    cases = [("Asia/Shanghai", 39.9, 116.4), ("Asia/Shanghai", 39.5, 76.0), ("Pacific/Kiritimati", 1.9, -157.4),
+             ("Pacific/Auckland", -36.85, 174.76), ("Europe/Madrid", 43.3, -8.4), ("Asia/Kolkata", 23.0225, 72.5714)]
+    for tz, lat, lon in cases:
+        r = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": lat, "lon": lon, "timezone": tz}, headers=headers)
+        assert r.status_code == 200, (tz, lon, r.text)
