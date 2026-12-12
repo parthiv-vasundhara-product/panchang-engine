@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "validation"))
 from compare_prokerala import D, IST
-from compare_prokerala_timings import T, hm
+from compare_prokerala_timings import T
 from app.timings.timings import compute_timings
 
 LET = {"Sun": "u", "Moon": "o", "Mars": "r", "Mercury": "e", "Jupiter": "j", "Venus": "v", "Saturn": "t"}
