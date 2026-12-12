@@ -29,7 +29,8 @@ class PanchangService:
                  registry: ProfileRegistry, settings: Settings):
         self.adapter, self.repo = adapter, repo
         self.registry, self.settings = registry, settings
-        self.engine_key = cache_version(adapter.convention)   # cache key: engine version + convention
+        self.astronomy_identity = adapter.identity()  # stable convention/version/ephemeris identity
+        self.engine_key = cache_version(adapter.convention, self.astronomy_identity["conventionVersion"])
         self._calc_lock = threading.Lock()           # Skyfield use is serialised
         self._key_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
         self._key_guard = threading.Lock()
@@ -86,7 +87,7 @@ class PanchangService:
                 "UNSUPPORTED_CALENDAR_CASE",
                 f"{local_date} falls in a possible Kshaya masa, which this rule set ({result['masa']['ruleSet']}) "
                 "does not resolve; not published", 422)
-        return build_document(result, loc, profile, local_date, self.adapter.identity(), self.engine_key)
+        return build_document(result, loc, profile, local_date, self.astronomy_identity, self.engine_key)
 
     def _key_lock(self, key: str) -> threading.Lock:
         with self._key_guard:
@@ -169,8 +170,25 @@ class PanchangService:
         run = self.repo.get_run(job_id)
         if not run:
             return
-        profile = self.resolve_profile(run["profile"]["id"], run["profile"]["version"])
-        loc = self.resolve_location(run["location"]["slug"])
+        try:
+            profile = self.resolve_profile(run["profile"]["id"], run["profile"]["version"])
+            loc = self.resolve_location(run["location"]["slug"])
+        except ServiceError as exc:
+            self.repo.update_run(job_id, {
+                "status": "failed", "validationStatus": "failed",
+                "failed": run.get("total", 0),
+                "errors": [{"code": exc.code, "message": exc.message}],
+                "completedAt": datetime.now(timezone.utc),
+            })
+            return
+        except Exception:
+            self.repo.update_run(job_id, {
+                "status": "failed", "validationStatus": "failed",
+                "failed": run.get("total", 0),
+                "errors": [{"code": "INITIALIZATION_FAILED", "message": "batch initialization failed"}],
+                "completedAt": datetime.now(timezone.utc),
+            })
+            return
         self.repo.update_run(job_id, {"status": "running", "startedAt": datetime.now(timezone.utc)})
         d, end = date.fromisoformat(run["startDate"]), date.fromisoformat(run["endDate"])
         calculated = persisted = failed = 0

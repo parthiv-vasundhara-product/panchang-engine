@@ -17,6 +17,11 @@ class FakeAdapter:
         self.sunrise_ist = sunrise_ist
         self.rise_calls = 0
 
+    def identity(self):
+        """Same keys as AstronomyAdapter.identity(); the service stores them with every result."""
+        return {"convention": self.convention, "conventionVersion": 1, "conventionParameters": {},
+                "ephemerisSha256": "fake-adapter"}
+
     def _lon(self, graha, instant):
         ref = datetime(2026, 12, 11, tzinfo=timezone.utc)
         days = (instant.astimezone(timezone.utc) - ref).total_seconds() / 86400.0

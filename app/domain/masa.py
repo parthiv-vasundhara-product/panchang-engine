@@ -1,6 +1,6 @@
 """Lunar month (Masa), Adhika detection, Samvat, Ritu and Ayana.
 
-Rules (Drik / nirayana, rule set "masa-v1"; needs expert approval):
+Rules (Drik / nirayana, rule set "masa-v2"; needs expert approval):
 
 * Amanta lunar month runs new moon -> new moon.
 * It is named from the Sun's sidereal rashi (1=Mesha..12=Meena) at the
@@ -26,7 +26,7 @@ import numpy as np
 from ..astronomy.ephemeris import AstronomyAdapter
 from .angas import _signed_diff
 
-RULE_SET = "masa-v1"
+RULE_SET = "masa-v2"
 MEAN_ELONGATION_DEG_PER_DAY = 12.1907  # mean Moon-Sun rate
 SYNODIC_DAYS = 29.5306
 
@@ -154,7 +154,11 @@ def ritu_ayana(adapter: AstronomyAdapter, instant: datetime) -> dict:
 
 def masa_info(adapter: AstronomyAdapter, sunrise: datetime, krishna: bool) -> dict:
     cur = lunar_month_at(adapter, sunrise)
-    if krishna:
+    if krishna and not cur.is_adhika:
+        # In a regular month, Purnimanta Krishna Paksha belongs to the next
+        # Amanta month. An Adhika month is the exception: its Krishna Paksha
+        # retains the Adhika label instead of switching early to the following
+        # Nija month with the same name (e.g. Jyeshtha Adhika, June 2026).
         nxt = lunar_month_at(adapter, cur.ends_at + timedelta(days=1))
         p_name, p_adhika = nxt.name, nxt.is_adhika
     else:
