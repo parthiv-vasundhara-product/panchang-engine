@@ -1,4 +1,4 @@
-"""Pure scoring functions for the Moon-sign Gochar engine (ruleset in rules/gochar_v2.json).
+"""Pure scoring functions for the Moon-sign Gochar engine (ruleset in rules/gochar_v3.json).
 
 Nothing here touches the ephemeris: inputs are already-computed signs, houses and flags, so every function is
 deterministic and unit-testable.  The rule set is an UNREVIEWED heuristic (see the JSON `status`).
@@ -12,7 +12,7 @@ from pathlib import Path
 
 GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu")
 CATEGORIES = ("love", "career", "health", "money")
-_RULES_PATH = Path(__file__).with_name("rules") / "gochar_v2.json"
+_RULES_PATH = Path(__file__).with_name("rules") / "gochar_v3.json"
 
 
 @lru_cache(maxsize=1)
@@ -82,11 +82,32 @@ def house_value(graha: str, house: int) -> float:
     return fav_value if house in table else unfav_value
 
 
-def contribution(graha: str, house: int, sign: int, retro: bool, combust: bool) -> dict:
+def vedha_by(graha: str, house: int, houses: dict, self_key: str | None = None) -> str | None:
+    """Name of the graha obstructing a favourable transit through its vedha house, or None.
+
+    graha is a table key ('sun'..'saturn' or 'nodes'); self_key is the actual transiting body (rahu/ketu for 'nodes').
+    """
+    v = rules()["vedha"]
+    target = v["pairs"].get(graha, {}).get(str(house))
+    if target is None or house not in rules()["favourableHouses"][graha]:
+        return None
+    me = self_key or graha
+    for causer in v["causers"]:
+        if causer == me or houses.get(causer) != target:
+            continue
+        if [me, causer] in v["exceptions"] or [causer, me] in v["exceptions"]:
+            continue
+        return causer
+    return None
+
+
+def contribution(graha: str, house: int, sign: int, retro: bool, combust: bool, vedha: str | None = None) -> dict:
     """Signed strength in [-1, 1] of one graha's transit, with the factors that produced it."""
     r = rules()
     favourable = house in r["favourableHouses"][graha]
     base = house_value(graha, house)
+    if vedha and favourable:
+        base *= r["vedha"]["factor"]
     dig = dignity(graha, sign)
     adj = r["dignityAdjustment"].get(dig, 0.0) if dig else 0.0
     value = max(-1.0, min(1.0, base + adj))
@@ -95,7 +116,7 @@ def contribution(graha: str, house: int, sign: int, retro: bool, combust: bool) 
     if combust:
         value *= r["combustion"]["factor"]
     return {"graha": graha, "house": house, "favourable": favourable, "dignity": dig,
-            "retrograde": bool(retro), "combust": bool(combust), "contribution": value}
+            "retrograde": bool(retro), "combust": bool(combust), "vedhaBy": vedha, "contribution": value}
 
 
 def aspect_hits(houses: dict) -> list:
@@ -117,13 +138,17 @@ def category_score(category: str, houses: dict, signs: dict, retrograde: dict, c
     for graha, w in weights.items():
         if graha == "nodes":
             # Rahu and Ketu are exactly six houses apart: one combined vote, not two.
-            cr = contribution("nodes", houses["rahu"], signs["rahu"], False, False)
-            ck = contribution("nodes", houses["ketu"], signs["ketu"], False, False)
+            cr = contribution("nodes", houses["rahu"], signs["rahu"], False, False,
+                              vedha_by("nodes", houses["rahu"], houses, "rahu"))
+            ck = contribution("nodes", houses["ketu"], signs["ketu"], False, False,
+                              vedha_by("nodes", houses["ketu"], houses, "ketu"))
             value = (cr["contribution"] + ck["contribution"]) / 2.0
             terms.append({"graha": "nodes", "house": houses["rahu"], "favourable": value > 0, "dignity": "",
-                          "retrograde": False, "combust": False, "contribution": value, "weight": w})
+                          "retrograde": False, "combust": False,
+                          "vedhaBy": cr["vedhaBy"] or ck["vedhaBy"], "contribution": value, "weight": w})
         else:
-            t = contribution(graha, houses[graha], signs[graha], retrograde.get(graha, False), combust.get(graha, False))
+            t = contribution(graha, houses[graha], signs[graha], retrograde.get(graha, False), combust.get(graha, False),
+                             vedha_by(graha, houses[graha], houses))
             t["weight"] = w
             terms.append(t)
     total_w = sum(t["weight"] for t in terms)

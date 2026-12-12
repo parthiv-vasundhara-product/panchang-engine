@@ -42,8 +42,8 @@ times, sources) before relying on generated interpretations.
 
 ## Interpretation and score limits
 
-`gochar-experimental-2.0.0` (`app/rashifal/rules/gochar_v2.json`) is an explicit, deterministic, unreviewed heuristic
-ruleset (house tables, dignity, retrograde, classical-orb combustion, graha drishti, Saturn flags). Its weights, band cutoffs and text tiers are provisional, not a fully authoritative
+`gochar-experimental-3.0.0` (`app/rashifal/rules/gochar_v3.json`; v2 kept for history) is an explicit, deterministic, unreviewed heuristic
+ruleset (house tables, vedha, dignity, retrograde, classical-orb combustion, graha drishti, Saturn flags). Its weights, band cutoffs and text tiers are provisional, not a fully authoritative
 classical Jyotish system. Scores are relative indices, not probabilities. Health
 text is general wellbeing language and is not diagnosis or treatment advice.
 Financial text is not investment advice.

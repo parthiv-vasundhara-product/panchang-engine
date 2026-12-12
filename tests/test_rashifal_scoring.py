@@ -17,7 +17,7 @@ def signs_for(houses, natal=0):
 
 
 def test_rules_file_is_versioned_and_marked_unreviewed():
-    assert R["version"] == "gochar-experimental-2.0.0"
+    assert R["version"] == "gochar-experimental-3.0.0"
     assert "UNREVIEWED" in R["status"]
     for table in R["favourableHouses"].values():
         assert table and set(table) <= set(range(1, 13))
@@ -132,3 +132,53 @@ def test_saturn_flags_sade_sati_ashtama_and_kantaka():
     assert S.saturn_flags({**base, "saturn": 8}) == [{"type": "ashtama_shani"}]
     assert {"type": "kantaka_shani"} in S.saturn_flags({**base, "saturn": 7})
     assert S.saturn_flags({**base, "saturn": 3}) == []
+
+
+# ---- vedha (ruleset 3.0.0) -------------------------------------------------------------------
+
+def test_vedha_table_is_symmetric_in_structure_and_points_to_other_houses():
+    v = S.rules()["vedha"]["pairs"]
+    for graha, table in v.items():
+        fav = set(S.rules()["favourableHouses"][graha])
+        assert {int(h) for h in table} == fav, graha          # one vedha house per favourable house
+        assert all(1 <= t <= 12 and int(h) != t for h, t in table.items())
+
+
+def _houses(**kw):
+    base = {g: 7 for g in S.GRAHAS}          # everything in house 7 unless overridden
+    base.update(kw)
+    return base
+
+
+def test_sun_in_third_is_obstructed_by_a_graha_in_the_ninth():
+    houses = _houses(sun=3, mars=9)
+    assert S.vedha_by("sun", 3, houses) == "mars"
+    assert S.vedha_by("sun", 3, _houses(sun=3)) is None
+
+
+def test_sun_saturn_and_moon_mercury_never_obstruct_each_other():
+    assert S.vedha_by("sun", 3, _houses(sun=3, saturn=9)) is None
+    assert S.vedha_by("saturn", 3, _houses(saturn=3, sun=12)) is None
+    assert S.vedha_by("moon", 1, _houses(moon=1, mercury=5)) is None
+    assert S.vedha_by("mercury", 2, _houses(mercury=2, moon=5)) is None
+    assert S.vedha_by("moon", 1, _houses(moon=1, jupiter=5)) == "jupiter"
+
+
+def test_unfavourable_houses_have_no_vedha():
+    assert S.vedha_by("sun", 8, _houses(sun=8, mars=2)) is None
+
+
+def test_vedha_cancels_the_favourable_value_but_not_dignity():
+    free = S.contribution("sun", 3, 7, False, False)                    # Sun in Scorpio: friend
+    blocked = S.contribution("sun", 3, 7, False, False, vedha="mars")
+    assert free["contribution"] > blocked["contribution"]
+    assert blocked["contribution"] == pytest.approx(S.rules()["dignityAdjustment"]["friend"])
+    assert blocked["vedhaBy"] == "mars"
+
+
+def test_vedha_lowers_the_category_score():
+    base = _houses(sun=3, saturn=3, mars=3, mercury=3, jupiter=11, venus=11, moon=3, rahu=3, ketu=9)
+    obstructed = dict(base, jupiter=9)           # Mars-in-3 vedha house is 12; Sun's is 9
+    a = S.category_score("career", base, signs_for(base), {}, {})
+    b = S.category_score("career", obstructed, signs_for(obstructed), {}, {})
+    assert b["score"] <= a["score"]
