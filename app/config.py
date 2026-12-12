@@ -11,7 +11,6 @@ ENV_FILE = Path(__file__).resolve().parents[1] / ".env"   # next to app/, whatev
 ENGINE_NAME = "panchang-engine"
 ENGINE_VERSION = "1.2.1"  # 1.2.1: correct Purnimanta labeling in Adhika-month Krishna Paksha
 EPHEMERIS_NAME = "JPL DE440s"
-DEFAULT_CONVENTION = "drik-v1"
 
 
 def cache_version(convention: str, convention_version: str) -> str:

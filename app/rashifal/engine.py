@@ -7,7 +7,6 @@ Scores are relative heuristic indices, not probabilities or guarantees.
 from __future__ import annotations
 
 from datetime import date, timedelta
-from zoneinfo import ZoneInfo
 
 from ..domain.angas import NAKSHATRA_NAMES
 from . import scoring as S

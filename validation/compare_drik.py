@@ -10,7 +10,7 @@ import json
 import re
 import statistics
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 

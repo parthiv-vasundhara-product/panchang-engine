@@ -7,7 +7,7 @@ Run:  .venv/Scripts/python.exe validation/audit_positions_vs_drik.py
 """
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,7 +16,6 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app.astronomy.ephemeris import AstronomyAdapter  # noqa: E402
-from app.domain.angas import NAKSHATRA_NAMES  # noqa: E402
 
 G = ["sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu", "ketu"]
 a = AstronomyAdapter()
