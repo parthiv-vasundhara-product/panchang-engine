@@ -220,6 +220,21 @@ def build() -> str:
     for it in ["Moolatrikona and compound (panchadha) friendship", "Vipareeta vedha", "Murthi (Moon house at ingress)", "Ashtakavarga transit scoring (needs natal chart)", "Tarabala / Chandrabala / Chandrashtama", "Sade Sati effect strength (flag only)", "Dasha and natal-chart personalisation"]:
         w(f"- {it}: UNREVIEWED")
     w("")
+    w("### 10.1 Candidate additions for reviewer decision")
+    w("None of these is implemented. Each needs a reviewer-supplied rule and source, a stable rule ID, hand-derived tests, a regenerated matrix and a ruleset version bump before use. Do not implement until the reviewer states the tradition and the numbers.")
+    w("")
+    w("| Candidate ID | Candidate | Data it would use | Open questions for the reviewer | Source | Status | Reviewer / date / comment |")
+    w("|---|---|---|---|---|---|---|")
+    for cid, name, data, q in [
+        ("CA-CHANDRABALA", "Chandrabala", "Moon's transit house from the natal Moon sign (already computed)", "Which houses count as strong (commonly 1, 3, 6, 7, 10, 11)? Separate score term, or a modifier of the existing Moon rule (double-counting risk)?"),
+        ("CA-TARABALA", "Tarabala", "Transit Moon's nakshatra counted from the natal (janma) nakshatra, in 9 groups", "Needs the user's birth nakshatra: a product decision for a Moon-sign-only product (drop it, or collect the birth nakshatra)."),
+        ("CA-MOON-NAKSHATRA", "Moon nakshatra of the day", "Moon's nakshatra and pada at sunrise and at each ingress", "Which nakshatras are favourable or unfavourable for each category? Source and wording required."),
+        ("CA-TITHI", "Tithi of the day", "Tithi from the Panchang engine", "Is any tithi-based rule part of the product's tradition? Which categories does it affect?"),
+        ("CA-CHANDRASHTAMA", "Chandrashtama", "Transit Moon in the 8th house from the natal Moon sign (already computed)", "Confirm the penalty size, and whether it is an informational flag or a score term."),
+        ("CA-YOGAS", "Yogas (for example Gajakesari, Chandra-Mangal)", "Planetary relationships on the day", "Natal yogas versus transit combinations; editorial mention only, or scored?"),
+    ]:
+        w(f"| {cid} | {name} | {data} | {q} | reviewer | UNREVIEWED (not implemented) | |")
+    w("")
     w("## 11. Hand-derived verification cases")
     w("Literal expectations in `validation/reference/jyotish_hand_cases.json`, derived by counting signs / standard tables, not by engine formulas. Each row is evaluated against the current code. These prove the code matches the hand derivation; they do not prove the Jyotish rule itself is correct.")
     w("")
