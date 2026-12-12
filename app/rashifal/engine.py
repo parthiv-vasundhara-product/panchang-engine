@@ -132,6 +132,34 @@ def _segment_scores(ctx: dict, natal: int) -> list:
     return out
 
 
+DRIVER_TEXT = {
+    "en": {"lead": "Main influences", "house": "house", "supportive": "supportive", "demanding": "needs care",
+           "neutral": "neutral", "retrograde": "retrograde", "combust": "combust", "vedha": "obstructed"},
+    "hi": {"lead": "मुख्य प्रभाव", "house": "भाव", "supportive": "अनुकूल", "demanding": "सावधानी",
+           "neutral": "सामान्य", "retrograde": "वक्री", "combust": "अस्त", "vedha": "वेध"},
+    "gu": {"lead": "મુખ્ય પ્રભાવ", "house": "ભાવ", "supportive": "અનુકૂળ", "demanding": "સાવચેતી",
+           "neutral": "સામાન્ય", "retrograde": "વક્રી", "combust": "અસ્ત", "vedha": "વેધ"},
+}
+DRIVER_NEUTRAL_BAND = 0.05  # |contribution| below this reads as neutral, not supportive/demanding
+
+
+def _driver_summary(drivers: list, lang: str) -> str:
+    """One line naming the transits that moved this category most, from the engine's own top drivers.
+
+    Every word comes from the calculation (graha, house from natal Moon, sign of the contribution,
+    retrograde / combust / vedha flags); nothing is predicted beyond what the score already says.
+    """
+    t = DRIVER_TEXT[lang]
+    parts = []
+    for d in drivers[:2]:
+        c = d["contribution"]
+        tone = t["supportive"] if c > DRIVER_NEUTRAL_BAND else t["demanding"] if c < -DRIVER_NEUTRAL_BAND else t["neutral"]
+        tags = [t[k] for k, on in (("retrograde", d.get("retrograde")), ("combust", d.get("combust")),
+                                   ("vedha", d.get("vedhaBy"))) if on]
+        parts.append(f"{_graha_label(d['graha'], lang)} · {t['house']} {d['house']} ({', '.join([tone] + tags)})")
+    return f"{t['lead']}: " + "; ".join(parts) + "." if parts else ""
+
+
 def _daily_core(adapter, day: date, index: int, lang: str, timezone_name: str, lat: float, lon: float) -> dict:
     ctx = day_context(adapter, day, timezone_name, lat, lon)
     segs = _segment_scores(ctx, index)
@@ -147,6 +175,7 @@ def _daily_core(adapter, day: date, index: int, lang: str, timezone_name: str, l
             "score": score,
             "scoreNote": NOTES[lang][band],
             "description": CATEGORY_COPY[lang][category][band],
+            "driverSummary": _driver_summary(d["drivers"], lang),
             "drivers": [{**t, "grahaLabel": _graha_label(t["graha"], lang),
                          "contribution": round(t["contribution"], 3)} for t in d["drivers"]],
             "aspectTerm": d["aspectTerm"],
