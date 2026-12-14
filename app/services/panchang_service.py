@@ -1,6 +1,7 @@
 """Orchestration: validate -> calculate -> quality gate -> persist. Thread-safe."""
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
 from collections import defaultdict
@@ -13,9 +14,15 @@ from ..config import (ENGINE_NAME, EPHEMERIS_NAME, EPHEMERIS_RANGE,
 from ..domain.daily_panchang import Location, compute_daily
 from ..domain.quality import check_daily
 from ..locations import to_engine_location
+from ..rashifal.engine import (RASHIS, RULESET_VERSION, generate_daily_rashifal, generate_period_rashifal,
+                               generate_weekly_rashifal, period_bounds, rashi_index)
 from ..persistence.repository import PanchangRepository
 from ..rules.registry import Profile, ProfileRegistry
 from .document import build_document, compact_day
+
+
+log = logging.getLogger("panchang")
+RASHIFAL_SCHEMA = 1          # bump when the stored Rashifal document layout changes
 
 
 class ServiceError(Exception):
@@ -113,6 +120,67 @@ class PanchangService:
             doc = self.calculate_document(loc, local_date, profile)
             self.repo.upsert_daily(doc)
         return self.repo.get_daily(loc["_id"], iso, profile.id, profile.version, self.engine_key), "calculated"
+
+    # ---- Rashifal: read-through storage -----------------------------------------
+    def rashifal_period_key(self, period: str, day: date) -> str:
+        if period == "daily":
+            return day.isoformat()
+        if period == "weekly":
+            return (day - timedelta(days=day.weekday())).isoformat()
+        return period_bounds(day, period)[0].isoformat()
+
+    def rashifal_key(self, rashi: str, period: str, day: date, lang: str, slug: str,
+                     tz: str, lat: float, lon: float) -> str:
+        """Every input and version that can change the result. A new ruleset, engine/ephemeris identity or place
+        coordinates therefore never matches an old record."""
+        return "|".join([f"v{RASHIFAL_SCHEMA}", RULESET_VERSION, self.engine_key, slug, f"{lat:.5f},{lon:.5f},{tz}",
+                         RASHIS[rashi_index(rashi)], period, self.rashifal_period_key(period, day), lang])
+
+    def _calculate_rashifal(self, rashi: str, period: str, day: date, lang: str, tz: str, lat: float, lon: float) -> dict:
+        if period == "daily":
+            return generate_daily_rashifal(self.adapter, day, rashi, lang, tz, lat, lon)
+        if period == "weekly":
+            return generate_weekly_rashifal(self.adapter, day, rashi, lang, tz, lat, lon)
+        return generate_period_rashifal(self.adapter, day, rashi, lang, tz, lat, lon, period)
+
+    def rashifal(self, rashi: str, period: str, day: date, lang: str, tz: str, lat: float, lon: float,
+                 slug: str | None = None, refresh: bool = False) -> tuple[dict, str]:
+        """Rashifal for one sign and period. Named places are stored: a repeat request (any user, same sign, period,
+        date, language) is read from MongoDB and not calculated again. Free coordinates (`slug` is None) are always
+        calculated and never stored, so arbitrary lat/lon values cannot grow the database. A storage problem never
+        fails the request: it is logged and the result is calculated."""
+        if slug is None:
+            return self._calculate_rashifal(rashi, period, day, lang, tz, lat, lon), "calculated"
+        key = self.rashifal_key(rashi, period, day, lang, slug, tz, lat, lon)
+
+        def read():
+            try:
+                hit = None if refresh else self.repo.get_rashifal(key)
+                return hit["result"] if hit else None
+            except Exception:                      # MongoDB trouble: fall back to calculating
+                log.warning("rashifal read failed; calculating instead", exc_info=True)
+                return None
+
+        hit = read()
+        if hit is not None:
+            return hit, "cache"
+        with self._key_lock(key):                  # one calculation per unique key, even with parallel requests
+            hit = read()
+            if hit is not None:
+                return hit, "cache"
+            result = self._calculate_rashifal(rashi, period, day, lang, tz, lat, lon)
+            try:
+                doc = {"key": key, "schema": RASHIFAL_SCHEMA, "rulesetVersion": RULESET_VERSION,
+                       "engineKey": self.engine_key, "rashi": RASHIS[rashi_index(rashi)], "period": period,
+                       "periodKey": self.rashifal_period_key(period, day), "language": lang,
+                       "location": {"slug": slug, "latitude": lat, "longitude": lon, "timezone": tz},
+                       "result": result}
+                if refresh:
+                    self.repo.rashifal.delete_one({"key": key})
+                self.repo.put_rashifal(doc)
+            except Exception:
+                log.warning("rashifal store failed; result not saved", exc_info=True)
+            return result, "calculated"
 
     # ---- month view ---------------------------------------------------------
     def month_view(self, city: str, year: int, month: int, profile_id: str, state: str | None = None):

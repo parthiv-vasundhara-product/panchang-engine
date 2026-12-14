@@ -1,4 +1,4 @@
-"""Deterministic experimental Moon-sign Gochar Rashifal engine.
+"""Deterministic Moon-sign Gochar Rashifal engine.
 
 This is a transparent rule-based prototype, not a claim of scientifically
 validated prediction or a substitute for review by a qualified Jyotish expert.
@@ -247,8 +247,8 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "aggregation": "time-weighted mean of constant-sign segments between sunrise and next sunrise",
             "combustionModel": S.rules()["combustion"]["model"],
             "rulesetVersion": RULESET_VERSION,
-            "rulesetStatus": "unreviewed experimental heuristic",
-            "scoreMeaning": "experimental relative index; not a probability",
+            "rulesetStatus": "unreviewed rule set",
+            "scoreMeaning": "relative index; not a probability",
         },
     }
 
@@ -321,8 +321,8 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
                            "sunrise), Monday through Sunday; half rounds up",
             "houseSystem": "whole-sign houses from natal Moon sign",
             "rulesetVersion": RULESET_VERSION,
-            "rulesetStatus": "unreviewed experimental heuristic",
-            "scoreMeaning": "experimental relative index; not a probability",
+            "rulesetStatus": "unreviewed rule set",
+            "scoreMeaning": "relative index; not a probability",
         },
     }
 
@@ -389,7 +389,7 @@ def generate_period_rashifal(adapter, day: date, rashi: str, lang: str, timezone
                            f"(sign changes sampled every {hours} hours, each refined by bisection); half rounds up",
             "houseSystem": "whole-sign houses from natal Moon sign",
             "rulesetVersion": RULESET_VERSION,
-            "rulesetStatus": "unreviewed experimental heuristic",
-            "scoreMeaning": "experimental relative index; not a probability",
+            "rulesetStatus": "unreviewed rule set",
+            "scoreMeaning": "relative index; not a probability",
         },
     }

@@ -112,8 +112,9 @@ DEFAULT_RASHIFAL_TIMEZONE = "Asia/Kolkata"
 def _rashifal_place(svc, city, state, lat, lon, timezone):
     """Resolve the reference place for a Rashifal request: city OR lat+lon (like /v1/panchang).
 
-    Returns (timezone name, lat, lon). A city brings its own stored timezone and coordinates; coordinates use
-    `timezone` (default Asia/Kolkata), which is still checked against the longitude for plausibility.
+    Returns (timezone name, lat, lon, slug). A city brings its own stored timezone and coordinates and its slug
+    (results for a named city are stored); coordinates use `timezone` (default Asia/Kolkata), which is still
+    checked against the longitude for plausibility, and have no slug (never stored).
     """
     by_coords = lat is not None or lon is not None
     if by_coords and (lat is None or lon is None):
@@ -121,12 +122,12 @@ def _rashifal_place(svc, city, state, lat, lon, timezone):
     if by_coords == (city is not None):
         raise ValueError("give either city or lat+lon")
     if by_coords:
-        return timezone or DEFAULT_RASHIFAL_TIMEZONE, lat, lon
+        return timezone or DEFAULT_RASHIFAL_TIMEZONE, lat, lon, None
     loc = svc.resolve_location(city, state)
-    return loc["timezone"], loc["latitude"], loc["longitude"]
+    return loc["timezone"], loc["latitude"], loc["longitude"], loc["slug"]
 
 
-@internal.get("/rashifal", tags=["Rashifal"], summary="Experimental Moon-sign Rashifal: daily, weekly, monthly or yearly",
+@internal.get("/rashifal", tags=["Rashifal"], summary="Moon-sign Rashifal: daily, weekly, monthly or yearly",
               responses={404: {"description": "`UNKNOWN_LOCATION` (unknown city)"}})
 def rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
@@ -143,33 +144,37 @@ def rashifal(
         lon: float | None = Query(default=None, ge=-180, le=180, description="Longitude for local sunrise. Use with `lat` instead of `city`"),
         timezone: str | None = Query(default=None, max_length=64,
                                      description="IANA timezone for lat+lon (default Asia/Kolkata). With `city` the city's own timezone is used"),
+        refresh: bool = Query(default=False, description="City form only: recalculate and overwrite the stored result"),
         svc: PanchangService = Depends(get_service)):
     """One Rashifal route for every period. `monthly` and `yearly` are calculated as one continuous
     sunrise-to-sunrise window over the whole calendar month/year (time-weighted), so the first call for a place can
     take a few seconds (month) or about half a minute (year); the engine keeps the result in memory afterwards, and
-    it is shared by all 12 signs."""
+    it is shared by all 12 signs.
+
+    Results for a named place (`city`) are stored in MongoDB: `source` is `cache` (read from the database) or
+    `calculated` (calculated now and stored). Results for free `lat`+`lon` are always `calculated` and not stored."""
     try:
-        timezone, lat, lon = _rashifal_place(svc, city, state, lat, lon, timezone)
+        timezone, lat, lon, slug = _rashifal_place(svc, city, state, lat, lon, timezone)
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _check_timezone_plausible(zone, day, lon)
         if period == "daily":
             svc.check_date(day)
-            return generate_daily_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
-        if period == "weekly":
+        elif period == "weekly":
             week_start = day - timedelta(days=day.weekday())
             for offset in range(7):
                 svc.check_date(week_start + timedelta(days=offset))
-            return generate_weekly_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon)
-        first, last = period_bounds(day, period)
-        svc.check_date(first)
-        svc.check_date(last)
-        return generate_period_rashifal(svc.adapter, day, rashi, lang, timezone, lat, lon, period)
+        else:
+            first, last = period_bounds(day, period)
+            svc.check_date(first)
+            svc.check_date(last)
+        result, source = svc.rashifal(rashi, period, day, lang, timezone, lat, lon, slug=slug, refresh=refresh)
+        return {"source": source, **result}
     except (ValueError, KeyError) as exc:
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
 
-@internal.get("/rashifal/daily", tags=["Rashifal"], summary="Experimental daily Moon-sign Rashifal")
+@internal.get("/rashifal/daily", tags=["Rashifal"], summary="Daily Moon-sign Rashifal")
 def daily_rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
         date_: date | None = Query(default=None, alias="date", description="YYYY-MM-DD; defaults to today in timezone"),
@@ -182,9 +187,9 @@ def daily_rashifal(
         timezone: str | None = Query(default=None, max_length=64,
                                      description="IANA timezone for lat+lon (default Asia/Kolkata). With `city` the city's own timezone is used"),
         svc: PanchangService = Depends(get_service)):
-    """Deterministic experimental Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
+    """Deterministic Gochar reading for a Moon sign: sunrise to next sunrise, split at sign ingresses."""
     try:
-        timezone, lat, lon = _rashifal_place(svc, city, state, lat, lon, timezone)
+        timezone, lat, lon, _ = _rashifal_place(svc, city, state, lat, lon, timezone)
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _check_timezone_plausible(zone, day, lon)
@@ -194,7 +199,7 @@ def daily_rashifal(
         raise ServiceError("INVALID_REQUEST", str(exc), 422) from exc
 
 
-@internal.get("/rashifal/weekly", tags=["Rashifal"], summary="Experimental weekly Moon-sign Rashifal")
+@internal.get("/rashifal/weekly", tags=["Rashifal"], summary="Weekly Moon-sign Rashifal")
 def weekly_rashifal(
         rashi: str = Query(min_length=2, max_length=20, examples=["virgo"]),
         date_: date | None = Query(default=None, alias="date", description="Any date in the target week; defaults to today"),
@@ -209,7 +214,7 @@ def weekly_rashifal(
         svc: PanchangService = Depends(get_service)):
     """Aggregate Monday-Sunday daily Gochar readings for a Moon sign."""
     try:
-        timezone, lat, lon = _rashifal_place(svc, city, state, lat, lon, timezone)
+        timezone, lat, lon, _ = _rashifal_place(svc, city, state, lat, lon, timezone)
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _check_timezone_plausible(zone, day, lon)
@@ -235,7 +240,7 @@ def rashifal_transits(
         svc: PanchangService = Depends(get_service)):
     """Return geocentric sidereal positions (Panchang convention) at local sunrise of the reference location."""
     try:
-        timezone, lat, lon = _rashifal_place(svc, city, state, lat, lon, timezone)
+        timezone, lat, lon, _ = _rashifal_place(svc, city, state, lat, lon, timezone)
         zone = ZoneInfo(timezone)
         day = date_ or datetime.now(zone).date()
         _check_timezone_plausible(zone, day, lon)

@@ -24,6 +24,7 @@ class PanchangRepository:
         self.profiles = db["calculation_profiles"]
         self.daily = db["panchang_daily"]
         self.runs = db["calculation_runs"]
+        self.rashifal = db["rashifal_results"]
 
     # ---- schema -------------------------------------------------------
     def ensure_indexes(self) -> None:
@@ -40,6 +41,9 @@ class PanchangRepository:
         self.locations.create_index([("coordinates", "2dsphere")], name="idx_location_geo")
         self.locations.create_index([("geonameId", ASCENDING)], unique=True, sparse=True, name="uq_location_geonameid")
         self.locations.create_index([("searchNames", ASCENDING), ("population", DESCENDING)], name="idx_location_search")
+        # Rashifal results: the key already contains every input and version, so it is the natural unique key.
+        self.rashifal.create_index([("key", ASCENDING)], unique=True, name="uq_rashifal_key")
+        self.rashifal.create_index([("rulesetVersion", ASCENDING), ("engineKey", ASCENDING)], name="idx_rashifal_versions")
         self.runs.create_index([("jobId", ASCENDING)], unique=True, name="uq_calculation_job")
         self.runs.create_index([("status", ASCENDING), ("createdAt", DESCENDING)],
                                name="idx_calculation_status_created")
@@ -183,4 +187,29 @@ class PanchangRepository:
 
     def get_run(self, job_id: str) -> dict | None:
         return self.runs.find_one({"jobId": job_id}, {"_id": 0})
+
+    # ---- Rashifal results ---------------------------------------------
+    def get_rashifal(self, key: str) -> dict | None:
+        return self.rashifal.find_one({"key": key}, {"_id": 0})
+
+    def put_rashifal(self, doc: dict) -> None:
+        """Idempotent: two writers for one key leave exactly one record (first writer wins)."""
+        try:
+            self.rashifal.update_one({"key": doc["key"]}, {"$setOnInsert": {**doc, "createdAt": _now()}}, upsert=True)
+        except DuplicateKeyError:          # lost a race with an identical writer: the stored copy is equivalent
+            pass
+
+    def count_rashifal(self) -> int:
+        return self.rashifal.count_documents({})
+
+    def purge_rashifal(self, ruleset_version: str | None = None, engine_key: str | None = None,
+                       location_slug: str | None = None) -> int:
+        """Delete stored Rashifal results. With no arguments: all. With the current versions: only the stale ones
+        (anything not produced by this ruleset and engine). `location_slug` limits it to one place."""
+        query: dict = {}
+        if ruleset_version is not None and engine_key is not None:
+            query["$or"] = [{"rulesetVersion": {"$ne": ruleset_version}}, {"engineKey": {"$ne": engine_key}}]
+        if location_slug:
+            query["location.slug"] = location_slug
+        return self.rashifal.delete_many(query).deleted_count
 
