@@ -51,6 +51,8 @@ Every `/v1/...` call needs the header `X-Internal-Token`. `/health` and `/ready`
 | `GET /v1/panchang?lat=21.1959&lon=72.8302&date=2026-12-10` | Same, for any coordinates (not stored by the engine) |
 | `GET /v1/panchang/month?year=2026&month=12&city=surat` | Calendar grid: compact data for every day of a month |
 | `GET /v1/cities?search=raj&limit=10` | City search box (prefix search, most populous first) |
+| `GET /v1/rashifal/daily?rashi=virgo&city=surat` | Daily Rashifal for one Moon sign (experimental, see section 10) |
+| `GET /v1/rashifal/weekly?rashi=virgo&city=surat` | Weekly Rashifal (Monday to Sunday average, see section 10) |
 | `GET /health`, `GET /ready` | Monitoring (`/ready` returns 503 when MongoDB or the ephemeris is down) |
 
 Parameters of `/v1/panchang`:
@@ -500,3 +502,195 @@ const { formatDay } = require('./src/services/panchang/format');
 ```
 
 If you see `UNAUTHORIZED`, the token differs from the engine's `.env`. `NETWORK` means the engine is not running or `PANCHANG_URL` is wrong.
+
+---
+
+## 10. Rashifal integration (experimental)
+
+Rashifal uses the same rules as the Panchang: only the Node backend calls the engine, with `X-Internal-Token`, and the browser talks to your Node API. The same `PANCHANG_URL`, `PANCHANG_TOKEN` and timeout settings apply.
+
+> **Status: experimental general guidance.** The scores are a transparent rule-based heuristic (Moon-sign Gochar), not a validated prediction, and no qualified Jyotishi has reviewed the rules yet. Show the disclaimer from section 10.5 on every Rashifal page, and never describe the result as accurate, predicted or guaranteed. Do not present the health and money texts as medical or financial advice.
+
+### 10.1 Endpoints
+
+| Endpoint | Use it for |
+|---|---|
+| `GET /v1/rashifal/daily` | One Moon sign, one day (sunrise to next sunrise) |
+| `GET /v1/rashifal/weekly` | One Moon sign, Monday to Sunday of the week containing `date` (mean of the seven days) |
+| `GET /v1/rashifal/transits` | The nine sidereal graha positions for a date (no `rashi`); optional, for an "today's planets" box |
+
+Parameters (all three routes):
+
+- `rashi` (daily and weekly): one of `aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces`. Indian names such as `mesha`, `kanya`, `tula` are accepted too.
+- **The place, in one of two ways. Give exactly one:**
+  - `city`: name, slug or GeoNames id (add `state=` when several cities share a name). The engine uses the city's own stored coordinates and timezone.
+  - `lat` and `lon` **together**. `timezone` is optional and defaults to `Asia/Kolkata`; send the real IANA zone for places outside India (the default is rejected when it is grossly inconsistent with the longitude, for example New York coordinates).
+- `date`: `YYYY-MM-DD`, optional. If missing, the engine uses today's date in the place's timezone. Supported dates: 2020-01-01 to 2035-12-31.
+- `lang`: `en` (default), `hi` or `gu`.
+
+Sending neither a place nor coordinates, both a city and coordinates, or only one of `lat`/`lon` returns 422 `INVALID_REQUEST`. An unknown city returns 404 `UNKNOWN_LOCATION`. Errors use the same shape as section 3.4. Rashifal results are **not stored by the engine**, so cache them in Node (section 10.4).
+
+```
+GET /v1/rashifal/daily?rashi=virgo&city=surat&lang=en
+GET /v1/rashifal/daily?rashi=virgo&lat=21.1959&lon=72.8302&date=2026-12-12
+GET /v1/rashifal/weekly?rashi=virgo&city=surat&date=2026-12-12
+```
+
+### 10.2 Daily response (fields your site will use)
+
+```json
+{
+  "sign": "virgo", "signLabel": "Virgo", "period": "daily", "date": "2026-12-12", "language": "en",
+  "reading": "The day may bring a blend of supportive and demanding themes. Take a balanced, measured approach.",
+  "overall": 53,
+  "scores":     { "love": 47, "career": 52, "health": 55, "money": 49 },
+  "scoreNotes": { "love": "Mixed", "career": "Mixed", "health": "Mixed", "money": "Mixed" },
+  "categories": {
+    "love": {
+      "score": 47, "scoreNote": "Mixed",
+      "description": "Keep expectations balanced; patience and clear communication can help avoid small misunderstandings.",
+      "driverSummary": "Main influences: Venus · house 2 (supportive); Mercury · house 3 (needs care).",
+      "drivers": [ { "graha": "venus", "grahaLabel": "Venus", "house": 2, "contribution": 0.6 } ],
+      "aspectTerm": 0.0
+    }
+  },
+  "transits": [ { "graha": "moon", "grahaLabel": "Moon", "rashi": "capricorn", "houseFromMoon": 5, "retrograde": false } ],
+  "window": { "startsAt": "...", "endsAt": "...", "timezone": "Asia/Kolkata", "latitude": 21.19, "longitude": 72.83 },
+  "warnings": [],
+  "calculation": { "rulesetVersion": "gochar-experimental-3.0.0", "rulesetStatus": "unreviewed experimental heuristic" }
+}
+```
+
+Things to know:
+
+- `scores` are 5 to 95, relative indices, not probabilities. `scoreNote` is the band: **Supportive** (60 or more), **Mixed**, **Challenging** (below 40), translated to the requested `lang`.
+- `categories.<name>.description` is fixed text per band; `driverSummary` names the two transits that moved that score most (graha, house counted from the person's Moon sign, supportive / needs care, plus retrograde, combust or obstructed tags). Both are translated for `hi` and `gu`; the Hindi and Gujarati wording is still awaiting human review.
+- The **weekly** response has the same top-level fields (`reading`, `overall`, `scores`, `scoreNotes`, `categories` with `score`, `scoreNote`, `description`) plus `weekStart`, `weekEnd` and a `daily` list of the seven days. It has no `driverSummary` or `drivers`.
+- Show `warnings` to your own monitoring, not to users. Keep `calculation` for debugging and support; do not render it.
+- The day runs from local sunrise to the next sunrise, not midnight to midnight. The Moon changes sign during the day, so the score is a time-weighted mix.
+
+### 10.3 Add to the client and the service
+
+Add to `client.js` (section 4.1), next to the other exports. The place is either `{ city }` or `{ lat, lon, timezone }`:
+
+```js
+// place: { city, state } or { lat, lon, timezone }   (timezone optional, defaults to Asia/Kolkata)
+getRashifalDaily: (rashi, place, date, lang = 'en') =>
+  request('/v1/rashifal/daily', { rashi, date, lang, ...place }),
+getRashifalWeekly: (rashi, place, date, lang = 'en') =>
+  request('/v1/rashifal/weekly', { rashi, date, lang, ...place }),
+```
+
+`src/services/rashifal/index.js`: same fallback order as the Panchang (Redis, then your own store, then the engine, then a clear "unavailable"):
+
+```js
+const client = require('../panchang/client');
+const { cache, store } = require('../panchang/storage');
+
+const HOUR = 3600;
+const placeKey = (p) => (p.city ? `c:${p.city}:${p.state || ''}` : `g:${p.lat},${p.lon},${p.timezone || 'IST'}`);
+
+async function getRashifal(kind, rashi, place, date, lang) {
+  const key = `rashifal:${kind}:${rashi}:${placeKey(place)}:${date || 'today'}:${lang}`;
+  const hot = await cache.get(key);
+  if (hot) return { data: hot, source: 'cache' };
+
+  try {
+    const call = kind === 'weekly' ? client.getRashifalWeekly : client.getRashifalDaily;
+    const data = await call(rashi, place, date, lang);
+    // An explicit date never changes, so keep it a day. "Today" (no date) is cached for an hour.
+    await cache.set(key, data, date ? 24 * HOUR : HOUR);
+    if (date) await store.put(key, data);
+    return { data, source: 'engine' };
+  } catch (err) {
+    if (err instanceof client.PanchangError && !err.retryable) throw err;   // bad request: pass it on
+    const saved = await store.get(key);
+    if (saved) return { data: saved, source: 'store' };
+    const unavailable = new Error('Rashifal is temporarily unavailable');
+    unavailable.status = 503;
+    unavailable.code = 'RASHIFAL_UNAVAILABLE';
+    throw unavailable;                                        // never invent a reading
+  }
+}
+
+module.exports = {
+  getDaily: (rashi, place, date, lang) => getRashifal('daily', rashi, place, date, lang),
+  getWeekly: (rashi, place, date, lang) => getRashifal('weekly', rashi, place, date, lang),
+};
+```
+
+Because the date is part of the cache key, always pass the resolved date from Node (as in the Panchang route) rather than leaving it empty, so a page cached for yesterday is never shown today.
+
+### 10.4 Express route
+
+`src/routes/rashifal.js`:
+
+```js
+const express = require('express');
+const rashifal = require('../services/rashifal');
+
+const router = express.Router();
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CITY_RE = /^[\p{L}\p{N} .'-]{1,80}$/u;
+const RASHIS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
+const DISCLAIMER = {
+  en: 'Experimental general guidance based on Moon-sign transits. Not a prediction or professional advice.',
+  hi: 'चंद्र राशि के गोचर पर आधारित प्रायोगिक सामान्य मार्गदर्शन। यह भविष्यवाणी या पेशेवर सलाह नहीं है।',
+  gu: 'ચંદ્ર રાશિના ગોચર પર આધારિત પ્રાયોગિક સામાન્ય માર્ગદર્શન. આ આગાહી કે વ્યાવસાયિક સલાહ નથી.',
+};
+
+function parsePlace(q) {
+  if (q.city) return CITY_RE.test(q.city) ? { city: q.city.toLowerCase(), state: q.state } : null;
+  const lat = Number(q.lat), lon = Number(q.lon);
+  if (q.lat === undefined || q.lon === undefined || !(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) return null;
+  return { lat, lon, timezone: q.timezone };      // timezone optional: engine default Asia/Kolkata
+}
+
+function handler(kind) {
+  return async (req, res) => {
+    const { date } = req.query;
+    const lang = ['en', 'hi', 'gu'].includes(req.query.lang) ? req.query.lang : 'en';
+    const rashi = String(req.query.rashi || '').toLowerCase();
+    const place = parsePlace(req.query);
+    if (!RASHIS.includes(rashi)) return res.status(400).json({ error: { code: 'INVALID_RASHI' } });
+    if (!place) return res.status(400).json({ error: { code: 'INVALID_PLACE' } });   // city OR lat+lon
+    if (date && !DATE_RE.test(date)) return res.status(400).json({ error: { code: 'INVALID_DATE' } });
+    try {
+      const day = date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const { data, source } = await rashifal[kind === 'weekly' ? 'getWeekly' : 'getDaily'](rashi, place, day, lang);
+      const { calculation, window, warnings, ...publicData } = data;   // keep internals out of the browser
+      res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
+      res.json({ source, status: 'experimental', disclaimer: DISCLAIMER[lang], ...publicData });
+    } catch (err) {
+      const status = err.status || 500;
+      res.status(status).json({ error: { code: err.code || 'INTERNAL_ERROR', message: err.message } });
+    }
+  };
+}
+
+// GET /api/rashifal/daily?rashi=virgo&city=surat      GET /api/rashifal/weekly?rashi=virgo&lat=21.19&lon=72.83
+router.get('/rashifal/daily', handler('daily'));
+router.get('/rashifal/weekly', handler('weekly'));
+
+module.exports = router;
+```
+
+Mount it with `app.use('/api', require('./routes/rashifal'))`. If your site serves a single place, hard-code `city` (or `lat`/`lon`) in Node instead of accepting it from the browser.
+
+### 10.5 Rules for the Rashifal pages
+
+- Show the disclaimer on every page and card; the route above adds `status: "experimental"` and a translated `disclaimer`. Do not hide it in a footer link.
+- Call the result "guidance" or "general reading". Do not use "accurate", "predicted" or "guaranteed".
+- The Rashi is the person's **Moon sign** (janma rashi), not the Sun sign. Say so on the page, or users will pick the wrong sign.
+- Different websites give different readings for the same sign, because there is no single agreed method. Do not claim to match any other site.
+- Next.js: fetch `/api/rashifal/daily` server-side with `{ next: { revalidate: 3600 } }`. On 503 `RASHIFAL_UNAVAILABLE` show "Rashifal is being updated" and do not cache that page.
+
+### 10.6 Rashifal checklist
+
+- [ ] The browser never sees `PANCHANG_TOKEN`; Rashifal is called only from Node.
+- [ ] The place is always sent as `city` **or** `lat`+`lon` (never both), and the timezone is correct for places outside India.
+- [ ] Node always sends the resolved `date`, and caches by rashi, place, date and language.
+- [ ] Disclaimer and "experimental" label are shown on every Rashifal page, in the page language.
+- [ ] `calculation`, `window` and `warnings` are not forwarded to the browser (the route drops them).
+- [ ] Hindi and Gujarati texts have been read by a native speaker before launch.
+- [ ] Alert on `RASHIFAL_UNAVAILABLE` and on 422 responses (a 422 means a bug in the request).
