@@ -229,3 +229,19 @@ def _ingress_time(adapter, sid_lon):
             if x["rashi"] == rashi:
                 return datetime.fromisoformat(x["atUtc"])
     raise AssertionError(f"no ingress for {sid_lon}")
+
+
+@pytest.mark.parametrize("y,m,d,amanta,purni", [
+    # Drik Panchang, New Delhi (geoname 1261481), fetched 2026-12-14: Chandramasa line.
+    (2026, 5, 16, ("Vaishakha", False), ("Jyeshtha", False)),   # Krishna before Adhika: Nija label
+    (2023, 7, 15, ("Ashadha", False), ("Shravana", False)),
+    (2023, 7, 17, ("Ashadha", False), ("Shravana", False)),
+    (2023, 7, 18, ("Shravana", True), ("Shravana", True)),      # Adhika Shukla starts
+    (2026, 6, 15, ("Jyeshtha", True), ("Jyeshtha", True)),      # Adhika Krishna keeps the label
+    (2026, 6, 16, ("Jyeshtha", False), ("Jyeshtha", False)),
+    (2026, 7, 1, ("Jyeshtha", False), ("Ashadha", False)),
+])
+def test_purnimanta_adhika_flag_matches_drik(adapter, y, m, d, amanta, purni):
+    r = compute_daily(adapter, DELHI, date(y, m, d))["masa"]
+    assert (r["amanta"]["name"], r["amanta"]["isAdhika"]) == amanta
+    assert (r["purnimanta"]["name"], r["purnimanta"]["isAdhika"]) == purni
