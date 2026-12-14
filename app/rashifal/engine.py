@@ -10,6 +10,7 @@ from datetime import date, timedelta
 
 from ..domain.angas import NAKSHATRA_NAMES
 from . import scoring as S
+from .lucky import BASIS as LUCKY_BASIS, lucky_for
 from .window import DEFAULT_LATITUDE, DEFAULT_LONGITUDE, day_context, period_context, PERIOD_SAMPLE_HOURS
 
 RASHIS = (
@@ -204,6 +205,7 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
         "date": day.isoformat(),
         "language": lang,
         "reading": GENERAL_COPY[lang][S.band(core["overall"])],
+        "lucky": lucky_for(index, lang, PLANET_NAMES),
         "overall": core["overall"],
         "scores": core["scores"],
         "scoreNotes": core["scoreNotes"],
@@ -249,6 +251,7 @@ def generate_daily_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "rulesetVersion": RULESET_VERSION,
             "rulesetStatus": "unreviewed rule set",
             "scoreMeaning": "relative index; not a probability",
+            "luckyBasis": LUCKY_BASIS,
         },
     }
 
@@ -297,6 +300,7 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
         "weekEnd": (week_start + timedelta(days=6)).isoformat(),
         "language": lang,
         "reading": GENERAL_COPY[lang][S.band(overall)],
+        "lucky": lucky_for(index, lang, PLANET_NAMES),
         "overall": overall,
         "scores": scores,
         "scoreNotes": score_notes,
@@ -323,6 +327,7 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "rulesetVersion": RULESET_VERSION,
             "rulesetStatus": "unreviewed rule set",
             "scoreMeaning": "relative index; not a probability",
+            "luckyBasis": LUCKY_BASIS,
         },
     }
 
@@ -363,6 +368,7 @@ def generate_period_rashifal(adapter, day: date, rashi: str, lang: str, timezone
         "periodEnd": last.isoformat(),
         "language": lang,
         "reading": GENERAL_COPY[lang][S.band(overall)],
+        "lucky": lucky_for(index, lang, PLANET_NAMES),
         "overall": overall,
         "scores": scores,
         "scoreNotes": score_notes,
@@ -391,5 +397,6 @@ def generate_period_rashifal(adapter, day: date, rashi: str, lang: str, timezone
             "rulesetVersion": RULESET_VERSION,
             "rulesetStatus": "unreviewed rule set",
             "scoreMeaning": "relative index; not a probability",
+            "luckyBasis": LUCKY_BASIS,
         },
     }

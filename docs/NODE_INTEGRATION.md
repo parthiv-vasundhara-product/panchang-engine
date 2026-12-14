@@ -562,12 +562,15 @@ Run the precompute job every night so no visitor waits for a first calculation, 
 
 The job skips what is already stored, so it is safe to schedule. A new city takes about 1 s per day, 4 s per month and 30 s per year for the astronomy; the 12 signs and 3 languages share it.
 
+**Lucky colour and number.** Every response (daily, weekly, monthly, yearly) has `lucky`: `color` (a language-independent key such as `green`, handy for a CSS colour swatch), `colorLabel` (translated), `number` (1 to 9) and the sign's `rulingPlanet`. It is a fixed traditional association per sign (the ruling planet's colour and number, for example Virgo is Mercury, green, 5). It is not calculated from transits, does not change with the date and is not part of the scores. Show it as general guidance like the rest.
+
 ### 10.2 Daily response (fields your site will use)
 
 ```json
 {
   "sign": "virgo", "signLabel": "Virgo", "period": "daily", "date": "2026-12-12", "language": "en",
   "reading": "The day may bring a blend of supportive and demanding themes. Take a balanced, measured approach.",
+  "lucky": { "color": "green", "colorLabel": "Green", "number": 5, "rulingPlanet": "mercury", "rulingPlanetLabel": "Mercury" },
   "overall": 53,
   "scores":     { "love": 47, "career": 52, "health": 55, "money": 49 },
   "scoreNotes": { "love": "Mixed", "career": "Mixed", "health": "Mixed", "money": "Mixed" },
