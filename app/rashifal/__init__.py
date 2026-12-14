@@ -1,1 +1,1 @@
-"""Experimental Moon-sign Rashifal calculation module."""
+"""Moon-sign Rashifal calculation module."""

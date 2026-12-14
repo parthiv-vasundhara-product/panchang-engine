@@ -51,7 +51,7 @@ Every `/v1/...` call needs the header `X-Internal-Token`. `/health` and `/ready`
 | `GET /v1/panchang?lat=21.1959&lon=72.8302&date=2026-12-10` | Same, for any coordinates (not stored by the engine) |
 | `GET /v1/panchang/month?year=2026&month=12&city=surat` | Calendar grid: compact data for every day of a month |
 | `GET /v1/cities?search=raj&limit=10` | City search box (prefix search, most populous first) |
-| `GET /v1/rashifal?rashi=virgo&period=daily&city=surat` | Rashifal for one Moon sign: `period` is `daily`, `weekly`, `monthly` or `yearly` (experimental, see section 10) |
+| `GET /v1/rashifal?rashi=virgo&period=daily&city=surat` | Rashifal for one Moon sign: `period` is `daily`, `weekly`, `monthly` or `yearly` (see section 10) |
 | `GET /health`, `GET /ready` | Monitoring (`/ready` returns 503 when MongoDB or the ephemeris is down) |
 
 Parameters of `/v1/panchang`:
@@ -504,11 +504,11 @@ If you see `UNAUTHORIZED`, the token differs from the engine's `.env`. `NETWORK`
 
 ---
 
-## 10. Rashifal integration (experimental)
+## 10. Rashifal integration
 
 Rashifal uses the same rules as the Panchang: only the Node backend calls the engine, with `X-Internal-Token`, and the browser talks to your Node API. The same `PANCHANG_URL`, `PANCHANG_TOKEN` and timeout settings apply.
 
-> **Status: experimental general guidance.** The scores are a transparent rule-based heuristic (Moon-sign Gochar), not a validated prediction, and no qualified Jyotishi has reviewed the rules yet. Show the disclaimer from section 10.5 on every Rashifal page, and never describe the result as accurate, predicted or guaranteed. Do not present the health and money texts as medical or financial advice.
+> **What it is.** General guidance from a transparent rule-based method (Moon-sign Gochar). It is not a prediction. The rules have not been reviewed by a qualified Jyotishi, and the Hindi and Gujarati texts have not been read by a native speaker. Show the disclaimer from section 10.5 on every Rashifal page, and never describe the result as accurate, predicted or guaranteed. Do not present the health and money texts as medical or financial advice.
 
 ### 10.1 Endpoints
 
@@ -548,6 +548,20 @@ GET /v1/rashifal?rashi=virgo&period=yearly&city=surat&lang=hi
 
 **Speed.** A daily or weekly call takes about 1 to 4 seconds the first time. A first `monthly` call for a place takes a few seconds and a first `yearly` call about half a minute, because the whole period is computed in one pass. The engine then keeps that result in memory, and it is shared by all 12 signs and all languages for the same place and period, so the other 11 signs return at once. The memory copy is lost when the engine restarts. Therefore: give `monthly` and `yearly` a long Node timeout (section 10.3), cache them for a long time, and warm them from a background job rather than from a user request.
 
+**Stored results.** `GET /v1/rashifal` with a `city` stores every result in MongoDB (collection `rashifal_results`). A repeat request from any user for the same sign, period, place, date and language is read from the database and not calculated again; the response field `source` is `"cache"` for a stored result and `"calculated"` when it was calculated now (and stored). Stored results survive an engine restart. Requests with free `lat`+`lon` are always calculated and never stored, so arbitrary coordinates cannot grow the database: send `city` whenever the place is a known city. Any day inside the same week, month or year shares one stored period result. The stored key contains the ruleset version, the engine/ephemeris identity and the place coordinates, so a new ruleset or engine never returns an old result. If MongoDB fails, the request is calculated instead of failing. `refresh=true` (city form only) recalculates and overwrites one stored result.
+
+Run the precompute job every night so no visitor waits for a first calculation, and purge after a rules change (use the project's virtual environment):
+
+```powershell
+.venv\Scripts\python -I scripts\rashifal_precompute.py                  # popular cities: 7 days, 2 months, this year, all 12 signs, en+hi+gu
+.venv\Scripts\python -I scripts\rashifal_precompute.py --cities "Surat,Rajkot@Gujarat" --days 14 --months 3
+.venv\Scripts\python -I scripts\rashifal_purge.py --count               # how many are stored
+.venv\Scripts\python -I scripts\rashifal_purge.py --stale               # remove results from older rulesets/engines
+.venv\Scripts\python -I scripts\rashifal_purge.py --all                 # remove everything (add --city surat for one place)
+```
+
+The job skips what is already stored, so it is safe to schedule. A new city takes about 1 s per day, 4 s per month and 30 s per year for the astronomy; the 12 signs and 3 languages share it.
+
 ### 10.2 Daily response (fields your site will use)
 
 ```json
@@ -569,7 +583,7 @@ GET /v1/rashifal?rashi=virgo&period=yearly&city=surat&lang=hi
   "transits": [ { "graha": "moon", "grahaLabel": "Moon", "rashi": "capricorn", "houseFromMoon": 5, "retrograde": false } ],
   "window": { "startsAt": "...", "endsAt": "...", "timezone": "Asia/Kolkata", "latitude": 21.19, "longitude": 72.83 },
   "warnings": [],
-  "calculation": { "rulesetVersion": "gochar-experimental-3.0.0", "rulesetStatus": "unreviewed experimental heuristic" }
+  "calculation": { "rulesetVersion": "gochar-experimental-3.0.0", "rulesetStatus": "unreviewed rule set" }
 }
 ```
 
@@ -652,9 +666,9 @@ const CITY_RE = /^[\p{L}\p{N} .'-]{1,80}$/u;
 const PERIODS = ['daily', 'weekly', 'monthly', 'yearly'];
 const RASHIS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 const DISCLAIMER = {
-  en: 'Experimental general guidance based on Moon-sign transits. Not a prediction or professional advice.',
-  hi: 'चंद्र राशि के गोचर पर आधारित प्रायोगिक सामान्य मार्गदर्शन। यह भविष्यवाणी या पेशेवर सलाह नहीं है।',
-  gu: 'ચંદ્ર રાશિના ગોચર પર આધારિત પ્રાયોગિક સામાન્ય માર્ગદર્શન. આ આગાહી કે વ્યાવસાયિક સલાહ નથી.',
+  en: 'General guidance based on Moon-sign transits. Not a prediction or professional advice.',
+  hi: 'चंद्र राशि के गोचर पर आधारित सामान्य मार्गदर्शन। यह भविष्यवाणी या पेशेवर सलाह नहीं है।',
+  gu: 'ચંદ્ર રાશિના ગોચર પર આધારિત સામાન્ય માર્ગદર્શન. આ આગાહી કે વ્યાવસાયિક સલાહ નથી.',
 };
 
 function parsePlace(q) {
@@ -680,7 +694,7 @@ function handler() {
       const { data, source } = await rashifal.getRashifal(rashi, period, place, day, lang);
       const { calculation, window, warnings, ...publicData } = data;   // keep internals out of the browser
       res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
-      res.json({ source, status: 'experimental', disclaimer: DISCLAIMER[lang], ...publicData });
+      res.json({ source, disclaimer: DISCLAIMER[lang], ...publicData });
     } catch (err) {
       const status = err.status || 500;
       res.status(status).json({ error: { code: err.code || 'INTERNAL_ERROR', message: err.message } });
@@ -699,7 +713,7 @@ Mount it with `app.use('/api', require('./routes/rashifal'))`. If your site serv
 
 ### 10.5 Rules for the Rashifal pages
 
-- Show the disclaimer on every page and card; the route above adds `status: "experimental"` and a translated `disclaimer`. Do not hide it in a footer link.
+- Show the disclaimer on every page and card; the route above adds a translated `disclaimer`. Do not hide it in a footer link.
 - Call the result "guidance" or "general reading". Do not use "accurate", "predicted" or "guaranteed".
 - The Rashi is the person's **Moon sign** (janma rashi), not the Sun sign. Say so on the page, or users will pick the wrong sign.
 - Different websites give different readings for the same sign, because there is no single agreed method. Do not claim to match any other site.
@@ -711,7 +725,7 @@ Mount it with `app.use('/api', require('./routes/rashifal'))`. If your site serv
 - [ ] The place is always sent as `city` **or** `lat`+`lon` (never both), and the timezone is correct for places outside India.
 - [ ] Node always sends the resolved `date` and `period`, and caches by rashi, period, place, date and language.
 - [ ] `monthly` and `yearly` calls use the long timeouts from section 10.3 and are warmed in the background, never first computed inside a user request.
-- [ ] Disclaimer and "experimental" label are shown on every Rashifal page, in the page language.
+- [ ] The disclaimer is shown on every Rashifal page, in the page language.
 - [ ] `calculation`, `window` and `warnings` are not forwarded to the browser (the route drops them).
 - [ ] Hindi and Gujarati texts have been read by a native speaker before launch.
 - [ ] Alert on `RASHIFAL_UNAVAILABLE` and on 422 responses (a 422 means a bug in the request).

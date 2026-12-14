@@ -160,10 +160,14 @@ def test_single_route_serves_all_four_periods():
 def test_single_route_period_defaults_to_daily_and_matches_the_legacy_routes():
     client, headers = make_client()
     params = {"rashi": "virgo", "date": "2026-12-12", "lat": 23.0225, "lon": 72.5714, "lang": "hi"}
-    new_daily = client.get("/v1/rashifal", params=params, headers=headers).json()
-    assert new_daily == client.get("/v1/rashifal/daily", params=params, headers=headers).json()
-    new_weekly = client.get("/v1/rashifal", params={**params, "period": "weekly"}, headers=headers).json()
-    assert new_weekly == client.get("/v1/rashifal/weekly", params=params, headers=headers).json()
+    def body(response):
+        data = response.json()
+        data.pop("source", None)          # only the new route reports where the result came from
+        return data
+    assert body(client.get("/v1/rashifal", params=params, headers=headers)) == \
+        body(client.get("/v1/rashifal/daily", params=params, headers=headers))
+    assert body(client.get("/v1/rashifal", params={**params, "period": "weekly"}, headers=headers)) == \
+        body(client.get("/v1/rashifal/weekly", params=params, headers=headers))
 
 
 def test_single_route_month_bounds_and_leap_year():
