@@ -6,15 +6,19 @@ astronomy convention, and is not approved for production (see `docs/RASHIFAL_PRO
 
 ## Endpoints
 
-All endpoints below inherit the existing `X-Internal-Token` requirement. Every one of them **requires `timezone`, `lat`
-and `lon`**; there is no default location or timezone on the HTTP API, and a request that omits any of them is rejected
-with HTTP 422 (`INVALID_REQUEST`).
+All endpoints below inherit the existing `X-Internal-Token` requirement. Every one needs a **place**, given either as
+`city` or as `lat` + `lon`; there is no default location, and a request without one is rejected with HTTP 422
+(`INVALID_REQUEST`). `timezone` is optional and defaults to `Asia/Kolkata` for coordinates.
 
-- `GET /v1/rashifal/daily?rashi=virgo&date=2026-12-11&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
-- `GET /v1/rashifal/weekly?rashi=virgo&date=2026-12-11&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
-- `GET /v1/rashifal/transits?date=2026-12-11&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
+- **`GET /v1/rashifal?rashi=virgo&period=daily&date=2026-12-11&lang=en&city=surat`**: the main route. `period` is
+  `daily` (default), `weekly`, `monthly` or `yearly`; `date` is any day inside the wanted period. Monthly and yearly
+  use one continuous sunrise-to-sunrise window over the whole calendar month or year (time-weighted); a first yearly
+  call for a place takes about half a minute and is then kept in engine memory for all 12 signs.
+- `GET /v1/rashifal/daily?rashi=virgo&date=2026-12-11&lang=en&lat=23.0225&lon=72.5714`: older route, same output as `period=daily`
+- `GET /v1/rashifal/weekly?rashi=virgo&date=2026-12-11&lang=en&lat=23.0225&lon=72.5714`: older route, same output as `period=weekly`
+- `GET /v1/rashifal/transits?date=2026-12-11&lang=en&lat=23.0225&lon=72.5714`
 
-Parameters: `rashi` (daily/weekly), `date` (`YYYY-MM-DD`, optional, defaults to today in the supplied timezone),
+Parameters: `rashi`, `period` (`/v1/rashifal` only), `date` (`YYYY-MM-DD`, optional, defaults to today in the supplied timezone),
 `lang` (`en`, `hi`, `gu`; default `en`), `city` (name, slug or GeoNames id; optional `state`) **or** `lat` (-90 to 90) + `lon` (-180 to 180) (a place is
 required), and `timezone` (IANA name, optional, default `Asia/Kolkata`; ignored with `city`, which uses its own stored timezone).
 

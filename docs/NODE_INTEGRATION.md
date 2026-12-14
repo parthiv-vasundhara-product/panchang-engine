@@ -51,8 +51,7 @@ Every `/v1/...` call needs the header `X-Internal-Token`. `/health` and `/ready`
 | `GET /v1/panchang?lat=21.1959&lon=72.8302&date=2026-12-10` | Same, for any coordinates (not stored by the engine) |
 | `GET /v1/panchang/month?year=2026&month=12&city=surat` | Calendar grid: compact data for every day of a month |
 | `GET /v1/cities?search=raj&limit=10` | City search box (prefix search, most populous first) |
-| `GET /v1/rashifal/daily?rashi=virgo&city=surat` | Daily Rashifal for one Moon sign (experimental, see section 10) |
-| `GET /v1/rashifal/weekly?rashi=virgo&city=surat` | Weekly Rashifal (Monday to Sunday average, see section 10) |
+| `GET /v1/rashifal?rashi=virgo&period=daily&city=surat` | Rashifal for one Moon sign: `period` is `daily`, `weekly`, `monthly` or `yearly` (experimental, see section 10) |
 | `GET /health`, `GET /ready` | Monitoring (`/ready` returns 503 when MongoDB or the ephemeris is down) |
 
 Parameters of `/v1/panchang`:
@@ -515,26 +514,39 @@ Rashifal uses the same rules as the Panchang: only the Node backend calls the en
 
 | Endpoint | Use it for |
 |---|---|
-| `GET /v1/rashifal/daily` | One Moon sign, one day (sunrise to next sunrise) |
-| `GET /v1/rashifal/weekly` | One Moon sign, Monday to Sunday of the week containing `date` (mean of the seven days) |
-| `GET /v1/rashifal/transits` | The nine sidereal graha positions for a date (no `rashi`); optional, for an "today's planets" box |
+| **`GET /v1/rashifal`** | **The Rashifal route.** One Moon sign for the `period` you ask for (below) |
+| `GET /v1/rashifal/transits` | The nine sidereal graha positions for a date (no `rashi`); optional, for a "today's planets" box |
+| `GET /v1/rashifal/daily`, `GET /v1/rashifal/weekly` | Older routes, still working and returning exactly what `period=daily` and `period=weekly` return. Use `/v1/rashifal` in new code |
 
-Parameters (all three routes):
+`period` (default `daily`):
 
-- `rashi` (daily and weekly): one of `aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces`. Indian names such as `mesha`, `kanya`, `tula` are accepted too.
+| `period` | Covers | How the score is built |
+|---|---|---|
+| `daily` | The local day of `date`, sunrise to next sunrise | Time-weighted over the constant-sign segments of that day |
+| `weekly` | Monday to Sunday of the week containing `date` | Mean of the seven daily scores |
+| `monthly` | The calendar month containing `date` | One continuous sunrise-to-sunrise window over the whole month, split at every graha sign change and time-weighted |
+| `yearly` | The calendar year containing `date` | The same method over the whole year |
+
+Parameters:
+
+- `rashi`: one of `aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces`. Indian names such as `mesha`, `kanya`, `tula` are accepted too.
 - **The place, in one of two ways. Give exactly one:**
   - `city`: name, slug or GeoNames id (add `state=` when several cities share a name). The engine uses the city's own stored coordinates and timezone.
   - `lat` and `lon` **together**. `timezone` is optional and defaults to `Asia/Kolkata`; send the real IANA zone for places outside India (the default is rejected when it is grossly inconsistent with the longitude, for example New York coordinates).
-- `date`: `YYYY-MM-DD`, optional. If missing, the engine uses today's date in the place's timezone. Supported dates: 2020-01-01 to 2035-12-31.
+- `period`: `daily` (default), `weekly`, `monthly` or `yearly`, as above.
+- `date`: `YYYY-MM-DD`, optional: **any day inside the period you want**. If missing, the engine uses today's date in the place's timezone. Supported dates: 2020-01-01 to 2035-12-31 (the whole period must be inside this range).
 - `lang`: `en` (default), `hi` or `gu`.
 
-Sending neither a place nor coordinates, both a city and coordinates, or only one of `lat`/`lon` returns 422 `INVALID_REQUEST`. An unknown city returns 404 `UNKNOWN_LOCATION`. Errors use the same shape as section 3.4. Rashifal results are **not stored by the engine**, so cache them in Node (section 10.4).
+Sending neither a place nor coordinates, both a city and coordinates, or only one of `lat`/`lon` returns 422 `INVALID_REQUEST`. An unknown city returns 404 `UNKNOWN_LOCATION`. Errors use the same shape as section 3.4. Rashifal results are **not stored in the engine's database**, so cache them in Node (section 10.3). An invalid `period` returns 422.
 
 ```
-GET /v1/rashifal/daily?rashi=virgo&city=surat&lang=en
-GET /v1/rashifal/daily?rashi=virgo&lat=21.1959&lon=72.8302&date=2026-12-12
-GET /v1/rashifal/weekly?rashi=virgo&city=surat&date=2026-12-12
+GET /v1/rashifal?rashi=virgo&city=surat
+GET /v1/rashifal?rashi=virgo&period=weekly&city=surat&date=2026-12-12
+GET /v1/rashifal?rashi=virgo&period=monthly&lat=21.1959&lon=72.8302&date=2026-12-12
+GET /v1/rashifal?rashi=virgo&period=yearly&city=surat&lang=hi
 ```
+
+**Speed.** A daily or weekly call takes about 1 to 4 seconds the first time. A first `monthly` call for a place takes a few seconds and a first `yearly` call about half a minute, because the whole period is computed in one pass. The engine then keeps that result in memory, and it is shared by all 12 signs and all languages for the same place and period, so the other 11 signs return at once. The memory copy is lost when the engine restarts. Therefore: give `monthly` and `yearly` a long Node timeout (section 10.3), cache them for a long time, and warm them from a background job rather than from a user request.
 
 ### 10.2 Daily response (fields your site will use)
 
@@ -566,20 +578,27 @@ Things to know:
 - `scores` are 5 to 95, relative indices, not probabilities. `scoreNote` is the band: **Supportive** (60 or more), **Mixed**, **Challenging** (below 40), translated to the requested `lang`.
 - `categories.<name>.description` is fixed text per band; `driverSummary` names the two transits that moved that score most (graha, house counted from the person's Moon sign, supportive / needs care, plus retrograde, combust or obstructed tags). Both are translated for `hi` and `gu`; the Hindi and Gujarati wording is still awaiting human review.
 - The **weekly** response has the same top-level fields (`reading`, `overall`, `scores`, `scoreNotes`, `categories` with `score`, `scoreNote`, `description`) plus `weekStart`, `weekEnd` and a `daily` list of the seven days. It has no `driverSummary` or `drivers`.
+- The **monthly** and **yearly** responses have the same top-level fields (`period`, `reading`, `overall`, `scores`, `scoreNotes`, `categories` with `score`, `scoreNote`, `description`) plus `periodStart`, `periodEnd` (the calendar month or year, inclusive) and `ingresses`: the sign changes of the slow grahas (Sun, Mars, Mercury, Jupiter, Venus, Saturn, Rahu-Ketu) inside the period, each with `fromHouse` and `toHouse` counted from the person's Moon sign. The Moon is left out of that list because it changes sign about every 2.25 days. They have no `driverSummary`.
+- A longer period averages more of the sky, so monthly and yearly scores sit closer to the middle than daily scores. Do not compare a yearly score with a daily one.
 - Show `warnings` to your own monitoring, not to users. Keep `calculation` for debugging and support; do not render it.
 - The day runs from local sunrise to the next sunrise, not midnight to midnight. The Moon changes sign during the day, so the score is a time-weighted mix.
 
 ### 10.3 Add to the client and the service
 
-Add to `client.js` (section 4.1), next to the other exports. The place is either `{ city }` or `{ lat, lon, timezone }`:
+In `client.js` (section 4.1) add a timeout override to `request` and one Rashifal call. The place is either `{ city }` or `{ lat, lon, timezone }`:
 
 ```js
-// place: { city, state } or { lat, lon, timezone }   (timezone optional, defaults to Asia/Kolkata)
-getRashifalDaily: (rashi, place, date, lang = 'en') =>
-  request('/v1/rashifal/daily', { rashi, date, lang, ...place }),
-getRashifalWeekly: (rashi, place, date, lang = 'en') =>
-  request('/v1/rashifal/weekly', { rashi, date, lang, ...place }),
+// change the signature:   async function request(path, params = {}, timeoutMs = TIMEOUT_MS)
+// and use it in the fetch: signal: AbortSignal.timeout(timeoutMs),
+
+const RASHIFAL_TIMEOUT_MS = { daily: 8000, weekly: 15000, monthly: 30000, yearly: 90000 };  // first call for a place
+
+// in module.exports:
+getRashifal: (rashi, period, place, date, lang = 'en') =>
+  request('/v1/rashifal', { rashi, period, date, lang, ...place }, RASHIFAL_TIMEOUT_MS[period]),
 ```
+
+`place` is `{ city, state }` or `{ lat, lon, timezone }` (`timezone` optional, default `Asia/Kolkata`). Do not use the 4 second default for monthly and yearly, and do not retry them in a loop: one slow first call is normal.
 
 `src/services/rashifal/index.js`: same fallback order as the Panchang (Redis, then your own store, then the engine, then a clear "unavailable"):
 
@@ -590,17 +609,16 @@ const { cache, store } = require('../panchang/storage');
 const HOUR = 3600;
 const placeKey = (p) => (p.city ? `c:${p.city}:${p.state || ''}` : `g:${p.lat},${p.lon},${p.timezone || 'IST'}`);
 
-async function getRashifal(kind, rashi, place, date, lang) {
-  const key = `rashifal:${kind}:${rashi}:${placeKey(place)}:${date || 'today'}:${lang}`;
+async function getRashifal(rashi, period, place, date, lang) {
+  const key = `rashifal:${period}:${rashi}:${placeKey(place)}:${date}:${lang}`;
   const hot = await cache.get(key);
   if (hot) return { data: hot, source: 'cache' };
 
   try {
-    const call = kind === 'weekly' ? client.getRashifalWeekly : client.getRashifalDaily;
-    const data = await call(rashi, place, date, lang);
-    // An explicit date never changes, so keep it a day. "Today" (no date) is cached for an hour.
-    await cache.set(key, data, date ? 24 * HOUR : HOUR);
-    if (date) await store.put(key, data);
+    const data = await client.getRashifal(rashi, period, place, date, lang);
+    // A result for an explicit date never changes: keep it a day (a month or year page for a long time).
+    await cache.set(key, data, period === 'daily' ? HOUR : 24 * HOUR);
+    await store.put(key, data);
     return { data, source: 'engine' };
   } catch (err) {
     if (err instanceof client.PanchangError && !err.retryable) throw err;   // bad request: pass it on
@@ -613,13 +631,12 @@ async function getRashifal(kind, rashi, place, date, lang) {
   }
 }
 
-module.exports = {
-  getDaily: (rashi, place, date, lang) => getRashifal('daily', rashi, place, date, lang),
-  getWeekly: (rashi, place, date, lang) => getRashifal('weekly', rashi, place, date, lang),
-};
+module.exports = { getRashifal };
 ```
 
-Because the date is part of the cache key, always pass the resolved date from Node (as in the Panchang route) rather than leaving it empty, so a page cached for yesterday is never shown today.
+Always pass the resolved `date` from Node (as the Panchang route does) so a page cached for yesterday is never shown today. Monthly and yearly pages are the same for every day of that month or year, so for them you can send the first day of the period as `date` to share one cache entry.
+
+**Warm the slow periods in the background.** After a deployment or engine restart, and once a month or year, call `getRashifal('aries', 'monthly', place, date)` and `getRashifal('aries', 'yearly', place, date)` for each place your site serves. The first call pays the computation; the other 11 signs are then instant.
 
 ### 10.4 Express route
 
@@ -632,6 +649,7 @@ const rashifal = require('../services/rashifal');
 const router = express.Router();
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CITY_RE = /^[\p{L}\p{N} .'-]{1,80}$/u;
+const PERIODS = ['daily', 'weekly', 'monthly', 'yearly'];
 const RASHIS = ['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'];
 const DISCLAIMER = {
   en: 'Experimental general guidance based on Moon-sign transits. Not a prediction or professional advice.',
@@ -646,18 +664,20 @@ function parsePlace(q) {
   return { lat, lon, timezone: q.timezone };      // timezone optional: engine default Asia/Kolkata
 }
 
-function handler(kind) {
+function handler() {
   return async (req, res) => {
     const { date } = req.query;
+    const period = req.query.period || 'daily';
     const lang = ['en', 'hi', 'gu'].includes(req.query.lang) ? req.query.lang : 'en';
     const rashi = String(req.query.rashi || '').toLowerCase();
     const place = parsePlace(req.query);
+    if (!PERIODS.includes(period)) return res.status(400).json({ error: { code: 'INVALID_PERIOD' } });
     if (!RASHIS.includes(rashi)) return res.status(400).json({ error: { code: 'INVALID_RASHI' } });
     if (!place) return res.status(400).json({ error: { code: 'INVALID_PLACE' } });   // city OR lat+lon
     if (date && !DATE_RE.test(date)) return res.status(400).json({ error: { code: 'INVALID_DATE' } });
     try {
       const day = date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      const { data, source } = await rashifal[kind === 'weekly' ? 'getWeekly' : 'getDaily'](rashi, place, day, lang);
+      const { data, source } = await rashifal.getRashifal(rashi, period, place, day, lang);
       const { calculation, window, warnings, ...publicData } = data;   // keep internals out of the browser
       res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=3600');
       res.json({ source, status: 'experimental', disclaimer: DISCLAIMER[lang], ...publicData });
@@ -668,9 +688,9 @@ function handler(kind) {
   };
 }
 
-// GET /api/rashifal/daily?rashi=virgo&city=surat      GET /api/rashifal/weekly?rashi=virgo&lat=21.19&lon=72.83
-router.get('/rashifal/daily', handler('daily'));
-router.get('/rashifal/weekly', handler('weekly'));
+// GET /api/rashifal?rashi=virgo&period=daily&city=surat
+// GET /api/rashifal?rashi=virgo&period=yearly&lat=21.19&lon=72.83
+router.get('/rashifal', handler());
 
 module.exports = router;
 ```
@@ -683,13 +703,14 @@ Mount it with `app.use('/api', require('./routes/rashifal'))`. If your site serv
 - Call the result "guidance" or "general reading". Do not use "accurate", "predicted" or "guaranteed".
 - The Rashi is the person's **Moon sign** (janma rashi), not the Sun sign. Say so on the page, or users will pick the wrong sign.
 - Different websites give different readings for the same sign, because there is no single agreed method. Do not claim to match any other site.
-- Next.js: fetch `/api/rashifal/daily` server-side with `{ next: { revalidate: 3600 } }`. On 503 `RASHIFAL_UNAVAILABLE` show "Rashifal is being updated" and do not cache that page.
+- Next.js: fetch `/api/rashifal?period=daily&...` server-side with `{ next: { revalidate: 3600 } }`; monthly and yearly pages can use a much longer revalidate (a day or more). On 503 `RASHIFAL_UNAVAILABLE` show "Rashifal is being updated" and do not cache that page.
 
 ### 10.6 Rashifal checklist
 
 - [ ] The browser never sees `PANCHANG_TOKEN`; Rashifal is called only from Node.
 - [ ] The place is always sent as `city` **or** `lat`+`lon` (never both), and the timezone is correct for places outside India.
-- [ ] Node always sends the resolved `date`, and caches by rashi, place, date and language.
+- [ ] Node always sends the resolved `date` and `period`, and caches by rashi, period, place, date and language.
+- [ ] `monthly` and `yearly` calls use the long timeouts from section 10.3 and are warmed in the background, never first computed inside a user request.
 - [ ] Disclaimer and "experimental" label are shown on every Rashifal page, in the page language.
 - [ ] `calculation`, `window` and `warnings` are not forwarded to the browser (the route drops them).
 - [ ] Hindi and Gujarati texts have been read by a native speaker before launch.

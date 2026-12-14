@@ -51,9 +51,10 @@ def sunrise_window(adapter, day: date, tz_name: str, lat: float, lon: float,
         "sunrise unavailable at this location/date; using 06:00 local to next-day 06:00 local"]
 
 
-def _bisect_ingress(adapter, graha: str, lo: datetime, hi: datetime, from_sign: int) -> datetime:
+def _bisect_ingress(adapter, graha: str, lo: datetime, hi: datetime, from_sign: int,
+                    iterations: int = 32) -> datetime:
     """Refine one sampled sign transition to substantially better than one second."""
-    for _ in range(32):
+    for _ in range(iterations):
         mid = lo + (hi - lo) / 2
         if sign_index(adapter.sidereal_graha_longitude(graha, mid)) == from_sign:
             lo = mid
@@ -62,7 +63,8 @@ def _bisect_ingress(adapter, graha: str, lo: datetime, hi: datetime, from_sign: 
     return hi
 
 
-def find_ingresses(adapter, start: datetime, end: datetime) -> list:
+def find_ingresses(adapter, start: datetime, end: datetime,
+                   interval: timedelta = INGRESS_SAMPLE_INTERVAL, iterations: int = 32) -> list:
     """Find all sampled sign changes in [start,end), refining each by bisection.
 
     Hourly samples detect a boundary crossing followed by a return to the original sign,
@@ -71,7 +73,7 @@ def find_ingresses(adapter, start: datetime, end: datetime) -> list:
     if end <= start:
         return []
     duration = end - start
-    steps = max(1, math.ceil(duration.total_seconds() / INGRESS_SAMPLE_INTERVAL.total_seconds()))
+    steps = max(1, math.ceil(duration.total_seconds() / interval.total_seconds()))
     sample_times = [start + duration * i / steps for i in range(steps + 1)]
     # One vector ephemeris query per sample, rather than nine independent queries.
     samples = [adapter.sidereal_graha_longitudes(instant) for instant in sample_times]
@@ -82,7 +84,7 @@ def find_ingresses(adapter, start: datetime, end: datetime) -> list:
         for sample_index, current_time in enumerate(sample_times[1:], start=1):
             current_sign = sign_index(samples[sample_index][graha])
             if current_sign != previous_sign:
-                at = _bisect_ingress(adapter, graha, previous_time, current_time, previous_sign)
+                at = _bisect_ingress(adapter, graha, previous_time, current_time, previous_sign, iterations)
                 # The window is half-open: an ingress exactly at the next sunrise belongs to the next day.
                 if at < end:
                     events.append({"graha": graha, "fromSign": previous_sign,
@@ -91,11 +93,11 @@ def find_ingresses(adapter, start: datetime, end: datetime) -> list:
     return sorted(events, key=lambda event: event["at"])
 
 
-def build_day_context(adapter, day: date, tz_name: str, lat: float, lon: float) -> dict:
-    """Build astronomy once for a Rashifal day, with flags evaluated per segment midpoint."""
-    start, end, basis, warnings = sunrise_window(adapter, day, tz_name, lat, lon)
+def _build_window_context(adapter, start: datetime, end: datetime,
+                          interval: timedelta = INGRESS_SAMPLE_INTERVAL, iterations: int = 32) -> dict:
+    """Astronomy for one sunrise-bounded window: ingresses and constant-sign segments (flags at midpoints)."""
     raw = adapter.sidereal_planetary_positions(start)
-    ingresses = find_ingresses(adapter, start, end)
+    ingresses = find_ingresses(adapter, start, end, interval, iterations)
     cuts = [start] + [event["at"] for event in ingresses] + [end]
     total = (end - start).total_seconds()
     segments = []
@@ -118,13 +120,49 @@ def build_day_context(adapter, day: date, tz_name: str, lat: float, lon: float) 
     retro_at_start = {g: p["retrograde"] for g, p in raw["positions"].items()}
     longitudes_at_start = {g: p["longitude"] for g, p in raw["positions"].items()}
     return {
-        "day": day, "timezone": tz_name, "latitude": lat, "longitude": lon,
-        "windowStart": start, "windowEnd": end, "windowBasis": basis, "warnings": warnings,
+        "windowStart": start, "windowEnd": end,
         "raw": raw, "ingresses": ingresses, "segments": segments,
         # Retain sunrise flags for compatibility with older consumers; scoring uses segment flags.
         "retrograde": retro_at_start,
         "combust": combust_flags(longitudes_at_start, retro_at_start),
     }
+
+
+def build_day_context(adapter, day: date, tz_name: str, lat: float, lon: float) -> dict:
+    """Build astronomy once for a Rashifal day, with flags evaluated per segment midpoint."""
+    start, end, basis, warnings = sunrise_window(adapter, day, tz_name, lat, lon)
+    return {"day": day, "timezone": tz_name, "latitude": lat, "longitude": lon,
+            "windowBasis": basis, "warnings": warnings, **_build_window_context(adapter, start, end)}
+
+
+# Monthly and yearly windows are long, so sign changes are sampled every 6 hours (month) or 12 hours (year)
+# instead of hourly. The Moon needs about 54 hours per sign and a retrograde re-entry takes days, so none can slip
+# between samples; each change is still bisected (20 steps: about 0.05 s for a 12-hour bracket).
+PERIOD_SAMPLE_HOURS = {"monthly": 6, "yearly": 12}
+PERIOD_BISECT_STEPS = 20
+
+
+def build_period_context(adapter, first_day: date, last_day: date, tz_name: str, lat: float, lon: float,
+                         sample_hours: int = 6) -> dict:
+    """One continuous window from sunrise on first_day to sunrise after last_day (inclusive days)."""
+    start, _, basis_a, warn_a = sunrise_window(adapter, first_day, tz_name, lat, lon)
+    _, end, basis_b, warn_b = sunrise_window(adapter, last_day, tz_name, lat, lon)
+    basis = "sunrise" if basis_a == basis_b == "sunrise" else "fixed-local-time"
+    return {"firstDay": first_day, "lastDay": last_day, "timezone": tz_name, "latitude": lat, "longitude": lon,
+            "windowBasis": basis, "warnings": sorted(set(warn_a + warn_b)),
+            **_build_window_context(adapter, start, end, timedelta(hours=sample_hours), PERIOD_BISECT_STEPS)}
+
+
+def period_context(adapter, first_day: date, last_day: date, tz_name: str, lat: float, lon: float,
+                   sample_hours: int = 6) -> dict:
+    """Cached period context (same exact-coordinate keying as day_context)."""
+    cache = adapter.__dict__.setdefault("_rashifal_period_cache", {})
+    key = (first_day, last_day, tz_name, float(lat), float(lon), sample_hours)
+    if key not in cache:
+        if len(cache) > 32:
+            cache.clear()
+        cache[key] = build_period_context(adapter, first_day, last_day, tz_name, lat, lon, sample_hours)
+    return cache[key]
 
 
 def day_context(adapter, day: date, tz_name: str, lat: float, lon: float) -> dict:

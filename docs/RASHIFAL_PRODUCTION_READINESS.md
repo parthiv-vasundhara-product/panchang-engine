@@ -80,6 +80,7 @@ The lower-level Python generator retains an explicit Ahmedabad fallback for inte
 
 The HTTP endpoints below require a place, given either as `city` or as `lat`+`lon` (`timezone` is optional and defaults to `Asia/Kolkata`; add `&timezone=...` for other zones):
 
+- `GET /v1/rashifal?rashi=virgo&period=daily|weekly|monthly|yearly&date=YYYY-MM-DD&lang=en&city=surat` (main route; `lat`+`lon` instead of `city` also works)
 - `GET /v1/rashifal/daily?rashi=virgo&date=YYYY-MM-DD&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
 - `GET /v1/rashifal/weekly?rashi=virgo&date=YYYY-MM-DD&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
 - `GET /v1/rashifal/transits?date=YYYY-MM-DD&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
