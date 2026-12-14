@@ -10,13 +10,14 @@ from datetime import date, timedelta
 
 from ..domain.angas import NAKSHATRA_NAMES
 from . import scoring as S
-from .window import DEFAULT_LATITUDE, DEFAULT_LONGITUDE, day_context
+from .window import DEFAULT_LATITUDE, DEFAULT_LONGITUDE, day_context, period_context, PERIOD_SAMPLE_HOURS
 
 RASHIS = (
     "aries", "taurus", "gemini", "cancer", "leo", "virgo",
     "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
 )
 LANGUAGES = ("en", "hi", "gu")
+PERIODS = ("daily", "weekly", "monthly", "yearly")
 SIGN_NAMES = {
     "en": ("Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"),
     "hi": ("मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या", "तुला", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन"),
@@ -318,6 +319,74 @@ def generate_weekly_rashifal(adapter, day: date, rashi: str, lang: str = "en",
             "referenceBasis": "sunrise",
             "aggregation": "arithmetic mean of seven daily scores (each time-weighted between sunrise and next "
                            "sunrise), Monday through Sunday; half rounds up",
+            "houseSystem": "whole-sign houses from natal Moon sign",
+            "rulesetVersion": RULESET_VERSION,
+            "rulesetStatus": "unreviewed experimental heuristic",
+            "scoreMeaning": "experimental relative index; not a probability",
+        },
+    }
+
+
+def period_bounds(day: date, period: str) -> tuple[date, date]:
+    """First and last calendar day of the month or year containing `day`."""
+    if period == "monthly":
+        first = day.replace(day=1)
+        return first, (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    if period == "yearly":
+        return date(day.year, 1, 1), date(day.year, 12, 31)
+    raise ValueError("period must be monthly or yearly here")
+
+
+def generate_period_rashifal(adapter, day: date, rashi: str, lang: str, timezone_name: str,
+                             lat: float, lon: float, period: str) -> dict:
+    """Monthly or yearly Rashifal: one continuous sunrise-to-sunrise window over the whole calendar month/year,
+    split at every graha sign change and time-weighted, exactly like a single day but over a longer window."""
+    index = _rashi_and_lang(rashi, lang)
+    first, last = period_bounds(day, period)
+    hours = PERIOD_SAMPLE_HOURS[period]
+    ctx = period_context(adapter, first, last, timezone_name, lat, lon, hours)
+    segs = _segment_scores(ctx, index)
+    scores, categories, score_notes = {}, {}, {}
+    for category in S.CATEGORIES:
+        score = S.round_half_up(sum(x["seg"]["fraction"] * x["categories"][category]["score"] for x in segs))
+        band = S.band(score)
+        scores[category] = score
+        score_notes[category] = NOTES[lang][band]
+        categories[category] = {"score": score, "scoreNote": NOTES[lang][band],
+                                "description": CATEGORY_COPY[lang][category][band]}
+    overall = S.round_half_up(sum(scores.values()) / len(scores))
+    return {
+        "sign": RASHIS[index],
+        "signLabel": SIGN_NAMES[lang][index],
+        "period": period,
+        "periodStart": first.isoformat(),
+        "periodEnd": last.isoformat(),
+        "language": lang,
+        "reading": GENERAL_COPY[lang][S.band(overall)],
+        "overall": overall,
+        "scores": scores,
+        "scoreNotes": score_notes,
+        "categories": categories,
+        # Slow-graha sign changes only (the Moon changes sign about every 2.25 days, which would drown the list).
+        "ingresses": [{
+            "graha": e["graha"], "grahaLabel": _graha_label(e["graha"], lang),
+            "fromRashi": RASHIS[e["fromSign"]], "toRashi": RASHIS[e["toSign"]],
+            "fromHouse": S.house_from(e["fromSign"], index), "toHouse": S.house_from(e["toSign"], index),
+            "at": e["at"].isoformat(),
+        } for e in ctx["ingresses"] if e["graha"] != "moon"],
+        "warnings": list(ctx["warnings"]),
+        "window": {
+            "basis": ctx["windowBasis"],
+            "startsAt": ctx["windowStart"].isoformat(),
+            "endsAt": ctx["windowEnd"].isoformat(),
+            "timezone": timezone_name, "latitude": lat, "longitude": lon,
+        },
+        "calculation": {
+            "timezone": timezone_name,
+            "referenceBasis": ctx["windowBasis"],
+            "aggregation": f"time-weighted mean over one continuous sunrise-to-sunrise window covering the whole "
+                           f"calendar {'month' if period == 'monthly' else 'year'}, split at every graha sign change "
+                           f"(sign changes sampled every {hours} hours, each refined by bisection); half rounds up",
             "houseSystem": "whole-sign houses from natal Moon sign",
             "rulesetVersion": RULESET_VERSION,
             "rulesetStatus": "unreviewed experimental heuristic",

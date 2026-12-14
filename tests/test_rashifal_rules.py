@@ -104,3 +104,45 @@ def test_daily_categories_carry_a_driver_summary_in_each_language(lang):
         # No Latin letters in hi/gu output: the line is fully localised.
         if lang != "en":
             assert not any("a" <= ch.lower() <= "z" for ch in summary)
+
+
+# ---- monthly / yearly generator ----
+from app.rashifal.engine import PERIODS, generate_period_rashifal, period_bounds  # noqa: E402
+
+
+def test_periods_constant_lists_the_four_periods():
+    assert PERIODS == ("daily", "weekly", "monthly", "yearly")
+
+
+@pytest.mark.parametrize("period", ["monthly", "yearly"])
+def test_static_sky_gives_the_same_score_for_every_period(period):
+    # Fixed longitudes: the daily score must equal the monthly/yearly time-weighted score.
+    adapter = FakeAdapter()
+    daily = generate_daily_rashifal(adapter, date(2026, 12, 11), "virgo", "en", "Asia/Kolkata", 23.0225, 72.5714)
+    longer = generate_period_rashifal(adapter, date(2026, 12, 11), "virgo", "en", "Asia/Kolkata", 23.0225, 72.5714, period)
+    assert longer["scores"] == daily["scores"]
+    assert longer["ingresses"] == []          # static sky: no slow-graha sign changes
+
+
+def test_period_with_moving_grahas_lists_slow_ingresses_but_never_the_moon():
+    adapter = FakeAdapter(motion={"moon": 13.2, "mars": 0.5, "sun": 1.0})
+    out = generate_period_rashifal(adapter, date(2026, 12, 11), "virgo", "en", "Asia/Kolkata", 23.0225, 72.5714, "monthly")
+    grahas = {e["graha"] for e in out["ingresses"]}
+    assert grahas and "moon" not in grahas
+    assert all(1 <= e["fromHouse"] <= 12 and 1 <= e["toHouse"] <= 12 for e in out["ingresses"])
+    assert all(5 <= v <= 95 for v in out["scores"].values())
+
+
+def test_period_bounds():
+    assert period_bounds(date(2024, 2, 5), "monthly") == (date(2024, 2, 1), date(2024, 2, 29))
+    assert period_bounds(date(2026, 12, 31), "monthly") == (date(2026, 12, 1), date(2026, 12, 31))
+    assert period_bounds(date(2026, 6, 15), "yearly") == (date(2026, 1, 1), date(2026, 12, 31))
+    with pytest.raises(ValueError):
+        period_bounds(date(2026, 6, 15), "daily")
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_period_output_is_localised(lang):
+    out = generate_period_rashifal(FakeAdapter(), date(2026, 12, 11), "virgo", lang, "Asia/Kolkata", 23.0225, 72.5714, "monthly")
+    assert out["language"] == lang and out["signLabel"]
+    assert all(v["description"] for v in out["categories"].values())

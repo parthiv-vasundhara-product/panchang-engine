@@ -139,3 +139,47 @@ def test_wide_single_clock_zones_and_the_date_line_are_not_falsely_rejected():
     for tz, lat, lon in cases:
         r = client.get("/v1/rashifal/transits", params={"date": "2026-12-11", "lat": lat, "lon": lon, "timezone": tz}, headers=headers)
         assert r.status_code == 200, (tz, lon, r.text)
+
+
+# ---- single GET /v1/rashifal route with period=daily|weekly|monthly|yearly ----
+def test_single_route_serves_all_four_periods():
+    client, headers = make_client()
+    base = {"rashi": "virgo", "date": "2026-12-12", "city": "ahmedabad"}
+    expected = {"daily": ("date", "2026-12-12"), "weekly": ("weekStart", "2026-12-07"),
+                "monthly": ("periodStart", "2026-12-01"), "yearly": ("periodStart", "2026-01-01")}
+    for period, (key, value) in expected.items():
+        response = client.get("/v1/rashifal", params={**base, "period": period}, headers=headers)
+        assert response.status_code == 200, (period, response.text)
+        body = response.json()
+        assert body["period"] == period and body[key] == value
+        assert set(body["scores"]) == {"love", "career", "health", "money"}
+        assert set(body["categories"]) == {"love", "career", "health", "money"}
+    assert client.get("/v1/rashifal", params={**base, "period": "yearly"}, headers=headers).json()["periodEnd"] == "2026-12-31"
+
+
+def test_single_route_period_defaults_to_daily_and_matches_the_legacy_routes():
+    client, headers = make_client()
+    params = {"rashi": "virgo", "date": "2026-12-12", "lat": 23.0225, "lon": 72.5714, "lang": "hi"}
+    new_daily = client.get("/v1/rashifal", params=params, headers=headers).json()
+    assert new_daily == client.get("/v1/rashifal/daily", params=params, headers=headers).json()
+    new_weekly = client.get("/v1/rashifal", params={**params, "period": "weekly"}, headers=headers).json()
+    assert new_weekly == client.get("/v1/rashifal/weekly", params=params, headers=headers).json()
+
+
+def test_single_route_month_bounds_and_leap_year():
+    client, headers = make_client()
+    base = {"rashi": "leo", "city": "ahmedabad", "period": "monthly"}
+    body = client.get("/v1/rashifal", params={**base, "date": "2028-02-10"}, headers=headers).json()
+    assert (body["periodStart"], body["periodEnd"]) == ("2028-02-01", "2028-02-29")
+    body = client.get("/v1/rashifal", params={**base, "date": "2026-12-31"}, headers=headers).json()
+    assert (body["periodStart"], body["periodEnd"]) == ("2026-12-01", "2026-12-31")
+
+
+def test_single_route_validates_period_place_and_supported_dates():
+    client, headers = make_client()
+    base = {"rashi": "virgo", "date": "2026-12-12", "city": "ahmedabad"}
+    assert client.get("/v1/rashifal", params={**base, "period": "hourly"}, headers=headers).status_code == 422
+    assert client.get("/v1/rashifal", params={"rashi": "virgo", "period": "monthly"}, headers=headers).status_code == 422
+    assert client.get("/v1/rashifal", params={**base, "period": "yearly", "date": "2036-06-01"},
+                      headers=headers).status_code == 400
+    assert client.get("/v1/rashifal", params=base).status_code == 401
