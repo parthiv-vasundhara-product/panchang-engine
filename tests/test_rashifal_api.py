@@ -41,7 +41,7 @@ def test_transits_route_requires_internal_token():
     assert len(response.json()["positions"]) == 9
 
 
-def test_all_rashifal_routes_require_explicit_coordinates():
+def test_all_rashifal_routes_require_a_place():
     client, headers = make_client()
     requests = [
         ("/v1/rashifal/daily", {"rashi": "virgo", "date": "2026-12-11", "timezone": "Asia/Kolkata"}),
@@ -79,12 +79,44 @@ def test_weekly_rashifal_route_returns_monday_to_sunday_aggregation():
     assert set(body["categories"]) == {"love", "career", "health", "money"}
 
 
-def test_all_rashifal_routes_require_an_explicit_timezone():
+def test_timezone_defaults_to_asia_kolkata_for_coordinates():
     client, headers = make_client()
     base = {"date": "2026-12-11", "lat": 23.0225, "lon": 72.5714}
     for path, extra in (("daily", {"rashi": "virgo"}), ("weekly", {"rashi": "virgo"}), ("transits", {})):
         response = client.get(f"/v1/rashifal/{path}", params={**base, **extra}, headers=headers)
-        assert response.status_code == 422, (path, response.text)
+        assert response.status_code == 200, (path, response.text)
+    daily = client.get("/v1/rashifal/daily", params={**base, "rashi": "virgo"}, headers=headers).json()
+    assert daily["window"]["timezone"] == "Asia/Kolkata"
+
+
+def test_default_timezone_is_still_checked_against_the_longitude():
+    client, headers = make_client()
+    # No timezone sent: the Asia/Kolkata default must not silently accept New York coordinates.
+    response = client.get("/v1/rashifal/daily", headers=headers,
+                          params={"rashi": "virgo", "date": "2026-12-11", "lat": 40.7128, "lon": -74.006})
+    assert response.status_code == 422 and "implausible" in response.text
+
+
+def test_city_name_resolves_coordinates_and_timezone():
+    client, headers = make_client()
+    for path, extra in (("daily", {"rashi": "virgo"}), ("weekly", {"rashi": "virgo"}), ("transits", {})):
+        response = client.get(f"/v1/rashifal/{path}", params={"date": "2026-12-11", "city": "ahmedabad", **extra},
+                              headers=headers)
+        assert response.status_code == 200, (path, response.text)
+    window = client.get("/v1/rashifal/daily", headers=headers,
+                        params={"rashi": "virgo", "date": "2026-12-11", "city": "ahmedabad"}).json()["window"]
+    assert window["timezone"] == "Asia/Kolkata"
+    assert abs(window["latitude"] - 23.02) < 0.1 and abs(window["longitude"] - 72.57) < 0.1
+
+
+def test_unknown_city_is_a_404_and_city_with_coordinates_or_neither_is_422():
+    client, headers = make_client()
+    base = {"rashi": "virgo", "date": "2026-12-11"}
+    assert client.get("/v1/rashifal/daily", params={**base, "city": "nowhere-land"}, headers=headers).status_code == 404
+    both = {**base, "city": "ahmedabad", "lat": 23.0, "lon": 72.5}
+    assert client.get("/v1/rashifal/daily", params=both, headers=headers).status_code == 422
+    assert client.get("/v1/rashifal/daily", params=base, headers=headers).status_code == 422
+    assert client.get("/v1/rashifal/daily", params={**base, "lat": 23.0}, headers=headers).status_code == 422
 
 
 def test_timezone_that_is_implausible_for_the_longitude_is_rejected():

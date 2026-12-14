@@ -15,12 +15,12 @@ with HTTP 422 (`INVALID_REQUEST`).
 - `GET /v1/rashifal/transits?date=2026-12-11&lang=en&timezone=Asia/Kolkata&lat=23.0225&lon=72.5714`
 
 Parameters: `rashi` (daily/weekly), `date` (`YYYY-MM-DD`, optional, defaults to today in the supplied timezone),
-`lang` (`en`, `hi`, `gu`; default `en`), `timezone` (required IANA name), `lat` (required, -90 to 90), `lon` (required,
--180 to 180).
+`lang` (`en`, `hi`, `gu`; default `en`), `city` (name, slug or GeoNames id; optional `state`) **or** `lat` (-90 to 90) + `lon` (-180 to 180) (a place is
+required), and `timezone` (IANA name, optional, default `Asia/Kolkata`; ignored with `city`, which uses its own stored timezone).
 
 ### Timezone and location handling
 
-- The caller **must supply the correct IANA timezone for the coordinates**. The API uses the supplied coordinates and
+- With coordinates the caller **must supply the correct IANA timezone** unless the location is in `Asia/Kolkata` (the default). The API uses the supplied coordinates and
   timezone to calculate local sunrise and the sunrise-to-next-sunrise window, and to interpret `date`.
 - The API does **not** resolve a timezone from coordinates. The only check is a *plausibility guard*: a timezone whose UTC
   offset (at local noon on the requested date) differs from `lon / 15` hours by more than 5 hours is rejected (for example
