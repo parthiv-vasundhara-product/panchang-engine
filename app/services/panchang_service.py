@@ -22,7 +22,7 @@ from .document import build_document, compact_day
 
 
 log = logging.getLogger("panchang")
-RASHIFAL_SCHEMA = 2          # bump when the stored Rashifal document layout changes
+RASHIFAL_SCHEMA = 3          # bump when the stored Rashifal document layout changes
 
 
 class ServiceError(Exception):

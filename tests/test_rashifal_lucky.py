@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.rashifal import engine as E
-from app.rashifal.lucky import COLOR_NAMES, PLANET_LUCKY, RULERS, lucky_for
+from app.rashifal.lucky import COLOR_NAMES, DAY_NAMES, PLANET_DAY, PLANET_LUCKY, RULERS, lucky_for
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rashifal_fakes import FakeAdapter  # noqa: E402
@@ -58,6 +58,7 @@ def test_lucky_is_in_every_period_and_does_not_change_with_the_date(client, peri
     other = client.get("/v1/rashifal", params={"rashi": "virgo", "period": period, "date": "2026-03-03",
                                                "city": "ahmedabad", "lang": "gu"}, headers=H).json()
     assert one["lucky"] == other["lucky"] == {"color": "green", "colorLabel": "લીલો", "number": 5,
+                                               "day": "wednesday", "dayLabel": "બુધવાર",
                                                "rulingPlanet": "mercury", "rulingPlanetLabel": "બુધ"}
     assert "traditional association" in one["calculation"]["luckyBasis"]
 
@@ -71,9 +72,25 @@ def test_lucky_does_not_affect_scores():
 def test_stored_records_use_the_new_schema_so_older_results_are_never_served(client):
     svc = client.app.state.service
     key = svc.rashifal_key("virgo", "daily", date(2026, 12, 12), "en", "ahmedabad", "Asia/Kolkata", 23.0, 72.5)
-    assert key.startswith("v2|")
-    svc.repo.put_rashifal({"key": key.replace("v2|", "v1|", 1), "rulesetVersion": "x", "engineKey": "y",
+    assert key.startswith("v3|")
+    svc.repo.put_rashifal({"key": key.replace("v3|", "v2|", 1), "rulesetVersion": "x", "engineKey": "y",
                            "result": {"no": "lucky"}})        # an old-layout record
     body = client.get("/v1/rashifal", params={"rashi": "virgo", "date": "2026-12-12", "city": "ahmedabad"},
                       headers=H).json()
     assert body["source"] == "calculated" and "lucky" in body
+
+
+def test_lucky_day_is_the_weekday_of_the_ruling_planet_for_every_sign():
+    expected = {"aries": "tuesday", "taurus": "friday", "gemini": "wednesday", "cancer": "monday", "leo": "sunday",
+                "virgo": "wednesday", "libra": "friday", "scorpio": "tuesday", "sagittarius": "thursday",
+                "capricorn": "saturday", "aquarius": "saturday", "pisces": "thursday"}
+    for index, sign in enumerate(E.RASHIS):
+        assert lucky_for(index, "en", E.PLANET_NAMES)["day"] == expected[sign], sign
+    assert set(PLANET_DAY.values()) == set(DAY_NAMES["en"]) == set(DAY_NAMES["hi"]) == set(DAY_NAMES["gu"])
+    assert len(set(PLANET_DAY.values())) == 7                     # seven planets, seven distinct weekdays
+
+
+def test_lucky_day_labels_are_translated():
+    virgo = {lang: lucky_for(5, lang, E.PLANET_NAMES) for lang in E.LANGUAGES}
+    assert (virgo["en"]["dayLabel"], virgo["hi"]["dayLabel"], virgo["gu"]["dayLabel"]) == ("Wednesday", "बुधवार", "બુધવાર")
+    assert len({v["day"] for v in virgo.values()}) == 1
