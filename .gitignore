@@ -7,3 +7,6 @@ __pycache__/
 data/*.bsp
 validation/run.log
 data/geonames/
+
+# local release archives
+dist/
