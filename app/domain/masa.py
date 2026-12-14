@@ -159,8 +159,12 @@ def masa_info(adapter: AstronomyAdapter, sunrise: datetime, krishna: bool) -> di
         # Amanta month. An Adhika month is the exception: its Krishna Paksha
         # retains the Adhika label instead of switching early to the following
         # Nija month with the same name (e.g. Jyeshtha Adhika, June 2026).
+        # The Krishna Paksha *before* an Adhika month takes the upcoming
+        # month's name but is still the Nija month: Drik shows "Jyeshtha"
+        # (no Adhik) on 2026-05-16 and "Shravana" on 2023-07-15..17, so the
+        # next month's Adhika flag must not be inherited here.
         nxt = lunar_month_at(adapter, cur.ends_at + timedelta(days=1))
-        p_name, p_adhika = nxt.name, nxt.is_adhika
+        p_name, p_adhika = nxt.name, False
     else:
         p_name, p_adhika = cur.name, cur.is_adhika
     return {
